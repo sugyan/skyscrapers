@@ -23,6 +23,11 @@ export interface PlayerProps {
   difficulty?: Difficulty | null;
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
+  /**
+   * Called when every cell matches the solution, when "Completed!" appears.
+   * Called again if the player undoes a value and completes the board again.
+   */
+  onComplete?: () => void;
 }
 
 export function Player({
@@ -32,6 +37,7 @@ export function Player({
   difficulty,
   onNewPuzzle,
   onShowHowToPlay,
+  onComplete,
 }: PlayerProps) {
   const [state, rawDispatch] = useReducer(
     gameReducer,
@@ -45,6 +51,16 @@ export function Player({
   const [filterValue, setFilterValue] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const lastTapRef = useRef<{ r: number; c: number; t: number } | null>(null);
+
+  // Read the latest onComplete through a ref, so a host that passes a new
+  // function on every render is still called once per completion.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+  useEffect(() => {
+    if (state.completed) onCompleteRef.current?.();
+  }, [state.completed]);
 
   const dispatch = useCallback(
     (action: GameAction) => {

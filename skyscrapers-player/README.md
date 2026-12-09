@@ -33,6 +33,14 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: number[][] }) {
 
 `Player` is purely the play surface — it takes a puzzle + solution + engine and renders the grid, number pad, controls, and hint panel. Puzzle generation lives on the consumer side; call `engine.generatePuzzle(n, seed, difficulty?)` to obtain a `{ puzzle, solution }` pair.
 
+Optional callbacks:
+
+| Prop                | Purpose                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onShowHowToPlay()` | Shows a "?" button in the header that calls it.                                                                                                |
+| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it.                                                                                         |
+| `onComplete()`      | Fired when every cell matches the solution, when "Completed!" appears. Fired again if the player undoes a value and completes the board again. |
+
 ### `PuzzleApp` — the whole app, not just the board
 
 If you want the full experience rather than just the grid, mount `<PuzzleApp>`: it wraps `<Player>` with the generation form (size / seed / difficulty), the seed footer, and the How to Play modal, and only needs an engine.
