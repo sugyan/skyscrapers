@@ -266,11 +266,7 @@ impl SolveState {
         }
 
         // Check clue constraints for completed lines
-        if !self.check_completed_line_clues(r, c) {
-            return false;
-        }
-
-        true
+        self.check_completed_line_clues(r, c)
     }
 
     /// Check clue constraints for the row and column containing (r, c),

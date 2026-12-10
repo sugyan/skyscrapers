@@ -48,18 +48,13 @@ export function createInitialState(
   };
 }
 
-function checkCompleted(
-  n: number,
-  board: BoardCell[][],
-  errors: Set<string>,
-): boolean {
-  if (errors.size > 0) return false;
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if (board[r][c].value === null) return false;
-    }
-  }
-  return true;
+// The board is complete when every cell holds the solution's value. A full
+// board with no duplicates can still break a clue, so it is compared with the
+// solution instead of only being validated.
+function checkCompleted(board: BoardCell[][], solution: number[][]): boolean {
+  return board.every((row, r) =>
+    row.every((cell, c) => cell.value === solution[r][c]),
+  );
 }
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
@@ -91,7 +86,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         board: newBoard,
         errors,
-        completed: checkCompleted(n, newBoard, errors),
+        completed: checkCompleted(newBoard, state.solution),
         history: pushHistory(state),
       };
     }
@@ -158,7 +153,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         errors,
-        completed: checkCompleted(n, state.board, errors),
+        completed: checkCompleted(state.board, state.solution),
       };
     }
 
@@ -201,7 +196,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         board: newBoard,
         errors,
-        completed: checkCompleted(n, newBoard, errors),
+        completed: checkCompleted(newBoard, state.solution),
         history: pushHistory(state),
       };
     }

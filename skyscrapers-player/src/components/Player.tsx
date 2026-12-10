@@ -17,21 +17,56 @@ import { ConfirmDialog } from "./ConfirmDialog";
 const DOUBLE_TAP_MS = 350;
 
 export interface PlayerProps {
+  /**
+   * The puzzle to play, with its `solution`. Passing a different puzzle or
+   * solution starts that puzzle from scratch: the board, undo history and
+   * completion are reset.
+   */
   puzzle: Puzzle;
   solution: number[][];
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
+  /**
+   * Called when every cell matches the solution, when "Completed!" appears.
+   * Called again if the player undoes a value and completes the board again.
+   */
+  onComplete?: () => void;
 }
 
-export function Player({
+/**
+ * The play surface for one puzzle.
+ *
+ * The session below reads `puzzle` and `solution` once, when it mounts, so it
+ * is remounted whenever they change to another puzzle; otherwise its board,
+ * history and completion would still belong to the previous one. The key is
+ * built from the puzzle's content rather than its object identity, so a host
+ * that rebuilds an equal puzzle on every render keeps the player's progress.
+ */
+export function Player(props: PlayerProps) {
+  return (
+    <PuzzleSession key={puzzleKey(props.puzzle, props.solution)} {...props} />
+  );
+}
+
+// Identifies a puzzle by its givens, clues and solution.
+function puzzleKey({ board, clues }: Puzzle, solution: number[][]): string {
+  return JSON.stringify([
+    board.map((row) => row.map((cell) => (cell.given ? cell.value : null))),
+    [clues.top, clues.bottom, clues.left, clues.right],
+    solution,
+  ]);
+}
+
+function PuzzleSession({
   puzzle,
   solution,
   engine,
   difficulty,
   onNewPuzzle,
   onShowHowToPlay,
+  onComplete,
 }: PlayerProps) {
   const [state, rawDispatch] = useReducer(
     gameReducer,
@@ -45,6 +80,26 @@ export function Player({
   const [filterValue, setFilterValue] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const lastTapRef = useRef<{ r: number; c: number; t: number } | null>(null);
+
+  // Tell the host about each completion once, when `completed` turns true.
+  // The effect also re-runs while the board stays completed (React re-creates
+  // effects when an `<Activity>` boundary is shown again, and on Fast
+  // Refresh), so remember whether this completion was reported: refs survive
+  // those re-runs. The latest onComplete is read through a ref, so a host that
+  // passes a new function on every render is still called once.
+  const onCompleteRef = useRef(onComplete);
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+  useEffect(() => {
+    if (!state.completed) {
+      reportedRef.current = false;
+    } else if (!reportedRef.current) {
+      reportedRef.current = true;
+      onCompleteRef.current?.();
+    }
+  }, [state.completed]);
 
   const dispatch = useCallback(
     (action: GameAction) => {

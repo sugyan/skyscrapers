@@ -339,9 +339,9 @@ mod tests {
         let mut state = SolveState::new(&puzzle).unwrap();
 
         // Row 0: keep 1 only in cols 0 and 2
-        for c in 0..6 {
+        for (c, candidates) in state.candidates.iter_mut().enumerate().take(6) {
             if c != 0 && c != 2 {
-                state.candidates[c] = state.candidates[c].remove(1);
+                *candidates = candidates.remove(1);
             }
         }
         // Row 2: keep 1 only in cols 0 and 4
