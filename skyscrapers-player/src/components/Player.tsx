@@ -59,6 +59,33 @@ function puzzleKey({ board, clues }: Puzzle, solution: number[][]): string {
   ]);
 }
 
+/**
+ * Whether a key pressed on `target` is meant for something other than the
+ * board: a text field, select or contenteditable anywhere on the page, or an
+ * open dialog such as How to Play or the Reset confirmation. The shortcuts
+ * listen on window, so they hear those keys too, and must leave them alone:
+ * acting on them would change the board behind the field or dialog, and
+ * preventing their default would stop Backspace, Space, Tab and the arrows
+ * from working there.
+ *
+ * A dialog the player itself sits in doesn't count, so a host can show the
+ * whole player in a modal and keep its shortcuts.
+ */
+function isForAnotherElement(
+  target: EventTarget | null,
+  player: Element | null,
+): boolean {
+  if (!(target instanceof Element)) return false;
+  if (
+    target.matches("input, textarea, select") ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  ) {
+    return true;
+  }
+  const dialog = target.closest("dialog[open]");
+  return dialog !== null && !dialog.contains(player);
+}
+
 function PuzzleSession({
   puzzle,
   solution,
@@ -80,6 +107,7 @@ function PuzzleSession({
   const [filterValue, setFilterValue] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const lastTapRef = useRef<{ r: number; c: number; t: number } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   // Tell the host about each completion once, when `completed` turns true.
   // The effect also re-runs while the board stays completed (React re-creates
@@ -203,6 +231,8 @@ function PuzzleSession({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      if (isForAnotherElement(e.target, rootRef.current)) return;
+
       const n = puzzle.n;
       const key = e.key;
 
@@ -327,6 +357,7 @@ function PuzzleSession({
 
   return (
     <div
+      ref={rootRef}
       className="flex flex-col items-center p-5 sm:p-8"
       onClick={(e) => {
         // Tapping the outer container's empty area (not grid/numpad/etc.)

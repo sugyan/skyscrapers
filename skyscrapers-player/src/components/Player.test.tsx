@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SkyscrapersEngine } from "../engine/types";
 import type { Puzzle } from "../state/types";
+import { HowToPlayModal } from "./HowToPlayModal";
 import { Player } from "./Player";
 
 // Lets React know that the updates below are wrapped in act().
@@ -85,10 +86,47 @@ function values(): string[] {
   return cells().map((cell) => cell.textContent ?? "");
 }
 
-function press(key: string, init: KeyboardEventInit = {}) {
-  act(() => {
-    window.dispatchEvent(new KeyboardEvent("keydown", { key, ...init }));
+// Presses `key` with focus on `target`: like a real key press, the keydown is
+// dispatched there and bubbles up to the player's listener on window. Returns
+// the event, so a test can see whether the player called preventDefault().
+function pressOn(
+  target: Element,
+  key: string,
+  init: KeyboardEventInit = {},
+): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
   });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
+// Presses `key` with nothing focused, as after clicking a cell.
+function press(key: string, init: KeyboardEventInit = {}) {
+  pressOn(document.body, key, init);
+}
+
+// Presses `key` in the open dialog: on its first button, where focus starts,
+// and on the dialog itself, where clicking its text moves focus.
+function pressInDialog(key: string) {
+  const dialog = container.querySelector("dialog[open]");
+  if (!dialog) throw new Error("no open dialog");
+  pressOn(dialog.querySelector("button")!, key);
+  pressOn(dialog, key);
+}
+
+// The button with this text or aria-label.
+function button(name: string): HTMLButtonElement {
+  const found = Array.from(container.querySelectorAll("button")).find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
+  );
+  if (!found) throw new Error(`no "${name}" button`);
+  return found;
 }
 
 function enter(r: number, c: number, value: number) {
@@ -244,5 +282,120 @@ describe("a different puzzle", () => {
     enter(1, 1, SOLUTION_A[1][1]);
     rerender(view());
     expect(values()[4]).toBe(String(SOLUTION_A[1][1]));
+  });
+});
+
+describe("keyboard shortcuts", () => {
+  // A key for each shortcut, all of which would act on a selected cell that
+  // holds a value and has an undo step. Escape comes last: once it deselected
+  // the cell, the keys after it could no longer show that they leaked.
+  const SHORTCUT_KEYS: [string, KeyboardEventInit?][] = [
+    ["2"],
+    ["0"],
+    ["Backspace"],
+    ["Delete"],
+    [" "],
+    ["z", { ctrlKey: true }],
+    ["z", { metaKey: true }],
+    ["Tab"],
+    ["ArrowUp"],
+    ["ArrowDown"],
+    ["ArrowLeft"],
+    ["ArrowRight"],
+    ["Escape"],
+  ];
+
+  it.each<[string, ReactNode]>([
+    ["<input>", <input id="field" />],
+    ["<textarea>", <textarea id="field" />],
+    ["<select>", <select id="field" />],
+    ["contenteditable <div>", <div id="field" contentEditable />],
+  ])("ignore keys typed into a host page's %s", (_, field) => {
+    render(
+      <>
+        {field}
+        <Player
+          puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+          solution={SOLUTION_A}
+          engine={engine}
+        />
+      </>,
+    );
+    // Leaves (1, 1) selected, holding a value, with an undo step.
+    enter(1, 1, SOLUTION_A[1][1]);
+    const board = values();
+    const target = container.querySelector("#field")!;
+    for (const [key, init] of SHORTCUT_KEYS) {
+      expect(pressOn(target, key, init).defaultPrevented, key).toBe(false);
+    }
+    expect(values()).toEqual(board);
+    // (1, 1) is still selected, in answer mode.
+    press("1");
+    expect(values()[4]).toBe("1");
+  });
+
+  it("ignore keys pressed in the Reset confirmation, which could complete the board behind it", () => {
+    let calls = 0;
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+        onComplete={() => calls++}
+      />,
+    );
+    fill(SOLUTION_A, (r, c) => r === 2 && c === 2);
+    act(() => cells()[8].click());
+    act(() => button("Reset").click());
+    pressInDialog(String(SOLUTION_A[2][2]));
+    expect(values()[8]).toBe("");
+    expect(completed()).toBe(false);
+    expect(calls).toBe(0);
+  });
+
+  it("ignore keys pressed in How to Play", () => {
+    // As <PuzzleApp> shows it: beside the player, not inside it.
+    render(
+      <>
+        <Player
+          puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+          solution={SOLUTION_A}
+          engine={engine}
+        />
+        <HowToPlayModal onClose={() => {}} />
+      </>,
+    );
+    act(() => cells()[4].click());
+    pressInDialog("3");
+    expect(values()[4]).toBe("");
+  });
+
+  it("still work with focus on one of the player's buttons", () => {
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+      />,
+    );
+    act(() => cells()[4].click());
+    pressOn(button("Check"), "3");
+    expect(values()[4]).toBe("3");
+  });
+
+  it("still work when the player itself is shown in a dialog", () => {
+    render(
+      <dialog open>
+        <Player
+          puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+          solution={SOLUTION_A}
+          engine={engine}
+        />
+      </dialog>,
+    );
+    act(() => cells()[4].click());
+    // Clicking a cell focuses the dialog, its nearest focusable ancestor.
+    pressOn(container.querySelector("dialog")!, "3");
+    expect(values()[4]).toBe("3");
   });
 });
