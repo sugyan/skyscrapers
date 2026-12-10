@@ -23,6 +23,18 @@ const CLUES_A = {
   right: [1, 2, 2],
 };
 
+const SOLUTION_B = [
+  [2, 3, 1],
+  [3, 1, 2],
+  [1, 2, 3],
+];
+const CLUES_B = {
+  top: [2, 1, 3],
+  bottom: [2, 2, 1],
+  left: [2, 1, 3],
+  right: [2, 2, 1],
+};
+
 // A fresh 3×3 puzzle object whose top-left cell is given.
 function puzzleOf(solution: number[][], clues: Puzzle["clues"]): Puzzle {
   return {
@@ -67,6 +79,10 @@ function cells(): HTMLElement[] {
   return Array.from(
     container.querySelectorAll<HTMLElement>("div.cell-size.cursor-pointer"),
   );
+}
+
+function values(): string[] {
+  return cells().map((cell) => cell.textContent ?? "");
 }
 
 function press(key: string, init: KeyboardEventInit = {}) {
@@ -186,5 +202,47 @@ describe("onComplete", () => {
     rerender(view("visible"));
     expect(completed()).toBe(true);
     expect(calls).toBe(1);
+  });
+});
+
+describe("a different puzzle", () => {
+  it("starts over, and completion belongs to the puzzle on screen", () => {
+    const calls: string[] = [];
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+        onComplete={() => calls.push("A")}
+      />,
+    );
+    enter(1, 1, SOLUTION_A[1][1]);
+    // The same <Player>, given the next puzzle without a new key.
+    rerender(
+      <Player
+        puzzle={puzzleOf(SOLUTION_B, CLUES_B)}
+        solution={SOLUTION_B}
+        engine={engine}
+        onComplete={() => calls.push("B")}
+      />,
+    );
+    expect(values()).toEqual(["2", "", "", "", "", "", "", "", ""]);
+    fill(SOLUTION_B);
+    expect(completed()).toBe(true);
+    expect(calls).toEqual(["B"]);
+  });
+
+  it("keeps progress when an equal puzzle is passed as new objects", () => {
+    const view = () => (
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A.map((row) => [...row])}
+        engine={engine}
+      />
+    );
+    render(view());
+    enter(1, 1, SOLUTION_A[1][1]);
+    rerender(view());
+    expect(values()[4]).toBe(String(SOLUTION_A[1][1]));
   });
 });

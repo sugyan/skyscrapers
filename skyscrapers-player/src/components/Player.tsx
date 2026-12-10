@@ -17,6 +17,11 @@ import { ConfirmDialog } from "./ConfirmDialog";
 const DOUBLE_TAP_MS = 350;
 
 export interface PlayerProps {
+  /**
+   * The puzzle to play, with its `solution`. Passing a different puzzle or
+   * solution starts that puzzle from scratch: the board, undo history and
+   * completion are reset.
+   */
   puzzle: Puzzle;
   solution: number[][];
   engine: SkyscrapersEngine;
@@ -30,7 +35,31 @@ export interface PlayerProps {
   onComplete?: () => void;
 }
 
-export function Player({
+/**
+ * The play surface for one puzzle.
+ *
+ * The session below reads `puzzle` and `solution` once, when it mounts, so it
+ * is remounted whenever they change to another puzzle; otherwise its board,
+ * history and completion would still belong to the previous one. The key is
+ * built from the puzzle's content rather than its object identity, so a host
+ * that rebuilds an equal puzzle on every render keeps the player's progress.
+ */
+export function Player(props: PlayerProps) {
+  return (
+    <PuzzleSession key={puzzleKey(props.puzzle, props.solution)} {...props} />
+  );
+}
+
+// Identifies a puzzle by its givens, clues and solution.
+function puzzleKey({ board, clues }: Puzzle, solution: number[][]): string {
+  return JSON.stringify([
+    board.map((row) => row.map((cell) => (cell.given ? cell.value : null))),
+    [clues.top, clues.bottom, clues.left, clues.right],
+    solution,
+  ]);
+}
+
+function PuzzleSession({
   puzzle,
   solution,
   engine,

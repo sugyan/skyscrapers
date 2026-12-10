@@ -33,6 +33,8 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: number[][] }) {
 
 `Player` is purely the play surface — it takes a puzzle + solution + engine and renders the grid, number pad, controls, and hint panel. Puzzle generation lives on the consumer side; call `engine.generatePuzzle(n, seed, difficulty?)` to obtain a `{ puzzle, solution }` pair.
 
+Passing a different puzzle starts it from scratch: the board, undo history and completion are reset. An equal puzzle passed again as new objects keeps the player's progress.
+
 Optional callbacks:
 
 | Prop                | Purpose                                                                                                                                        |
