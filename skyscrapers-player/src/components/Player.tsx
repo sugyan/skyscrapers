@@ -77,9 +77,17 @@ function PuzzleSession({
   const [hint, setHint] = useState<HintResult | null>(null);
   const [hintError, setHintError] = useState<string | null>(null);
   const [hintAutoFilledMemo, setHintAutoFilledMemo] = useState(false);
+  const [hintPending, setHintPending] = useState(false);
   const [filterValue, setFilterValue] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const lastTapRef = useRef<{ r: number; c: number; t: number } | null>(null);
+
+  // Hint requests are numbered: each new request and each board change (see
+  // `dispatch`) moves the number on, and `handleHint` shows a result only if
+  // its request is still the latest.
+  const hintRequestRef = useRef(0);
+  // Whether a cell was selected or deselected since the latest hint request.
+  const selectionChangedRef = useRef(false);
 
   // Tell the host about each completion once, when `completed` turns true.
   // The effect also re-runs while the board stays completed (React re-creates
@@ -103,7 +111,8 @@ function PuzzleSession({
 
   const dispatch = useCallback(
     (action: GameAction) => {
-      // Any board-modifying action invalidates the current hint.
+      // Any board-modifying action invalidates the current hint, and the one
+      // still being computed, if any: that one is for the board as it was.
       switch (action.type) {
         case "SET_VALUE":
         case "CLEAR_CELL":
@@ -113,9 +122,15 @@ function PuzzleSession({
         case "APPLY_HINT":
         case "FILL_ALL_CANDIDATES":
         case "UNDO":
+          hintRequestRef.current++;
+          setHintPending(false);
           setHint(null);
           setHintError(null);
           setHintAutoFilledMemo(false);
+          break;
+        case "SELECT_CELL":
+        case "DESELECT":
+          selectionChangedRef.current = true;
           break;
         default:
           break;
@@ -167,19 +182,31 @@ function PuzzleSession({
     // hint request resolves, so keep the notice tied to that fact — not to
     // whether a hint was actually produced.
     setHintAutoFilledMemo(autoFilled);
+
+    const request = ++hintRequestRef.current;
+    selectionChangedRef.current = false;
+    setHintPending(true);
+    let result: HintResult | null = null;
+    let error: string | null = null;
     try {
-      const result = await engine.requestHint(puzzle, filledBoard);
-      if (result === null) {
-        setHint(null);
-        setHintError("No hint available.");
-      } else {
-        setHint(result);
-        setHintError(null);
-        rawDispatch({ type: "DESELECT" });
-      }
+      result = await engine.requestHint(puzzle, filledBoard);
+      if (result === null) error = "No hint available.";
     } catch (e) {
-      setHint(null);
-      setHintError(`Hint failed: ${(e as Error).message}`);
+      error = `Hint failed: ${(e as Error).message}`;
+    }
+    // The engine may answer late (Tauri IPC, a remote API). If the board
+    // changed meanwhile, the result is about a board that's gone, and its
+    // Apply would overwrite the user's newer entries: drop it, leaving the
+    // panel and the selection alone.
+    if (hintRequestRef.current !== request) return;
+    setHintPending(false);
+    setHint(result);
+    setHintError(error);
+    // Deselect, so the next input can't land in a cell that was selected
+    // before asking for the hint. A cell selected while waiting was picked
+    // after asking, so it stays selected.
+    if (result !== null && !selectionChangedRef.current) {
+      rawDispatch({ type: "DESELECT" });
     }
   }, [engine, puzzle, solution, state.board]);
 
@@ -449,6 +476,7 @@ function PuzzleSession({
         onUndo={() => dispatch({ type: "UNDO" })}
         onReset={() => setConfirmReset(true)}
         onHint={handleHint}
+        hintPending={hintPending}
         onCheck={() => dispatch({ type: "CHECK" })}
         onFillCandidates={() => dispatch({ type: "FILL_ALL_CANDIDATES" })}
       />

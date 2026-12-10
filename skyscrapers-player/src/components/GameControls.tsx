@@ -9,6 +9,8 @@ interface GameControlsProps {
   onUndo: () => void;
   onReset: () => void;
   onHint: () => void;
+  /** A hint request is in flight; Hint stays disabled until it is answered. */
+  hintPending: boolean;
   onCheck: () => void;
   onFillCandidates: () => void;
 }
@@ -21,6 +23,7 @@ export function GameControls({
   onUndo,
   onReset,
   onHint,
+  hintPending,
   onCheck,
   onFillCandidates,
 }: GameControlsProps) {
@@ -108,7 +111,11 @@ export function GameControls({
         </div>
       )}
       <div className="grid grid-cols-3 gap-2">
-        <button className={secondaryBtn} onClick={onHint}>
+        <button
+          className={secondaryBtn}
+          onClick={onHint}
+          disabled={hintPending}
+        >
           Hint
         </button>
         <button className={secondaryBtn} onClick={onFillCandidates}>

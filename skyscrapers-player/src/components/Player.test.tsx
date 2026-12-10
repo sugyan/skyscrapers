@@ -2,7 +2,7 @@
 import { Activity, StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import type { SkyscrapersEngine } from "../engine/types";
+import type { HintResult, SkyscrapersEngine } from "../engine/types";
 import type { Puzzle } from "../state/types";
 import { Player } from "./Player";
 
@@ -111,6 +111,67 @@ function fill(
 
 function completed(): boolean {
   return container.textContent?.includes("Completed!") ?? false;
+}
+
+function findButton(label: string): HTMLButtonElement | undefined {
+  return Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent === label,
+  );
+}
+
+function click(label: string) {
+  const button = findButton(label);
+  if (!button) throw new Error(`no "${label}" button`);
+  act(() => button.click());
+}
+
+// Indices into cells() of the selected cells.
+function selected(): number[] {
+  return cells().flatMap((cell, i) =>
+    cell.classList.contains("ring-selected-ring") ? [i] : [],
+  );
+}
+
+interface PendingHint {
+  resolve: (hint: HintResult | null) => void;
+  reject: (error: Error) => void;
+}
+
+// An engine whose requestHint returns a deferred promise that the test
+// settles when it chooses, like an engine answering over IPC or the network
+// while the user carries on.
+function deferredEngine() {
+  const requests: PendingHint[] = [];
+  // Settles the latest request inside act(), so whatever its result does to
+  // the player is rendered before the test looks.
+  const settle = (how: (request: PendingHint) => void) =>
+    act(async () => how(requests.at(-1)!));
+  const deferred: SkyscrapersEngine = {
+    ...engine,
+    requestHint: () =>
+      new Promise((resolve, reject) => {
+        requests.push({ resolve, reject });
+      }),
+  };
+  return {
+    engine: deferred,
+    requests,
+    resolve: (hint: HintResult | null) => settle((r) => r.resolve(hint)),
+    reject: (error: Error) => settle((r) => r.reject(error)),
+  };
+}
+
+// The step "Place <solution value> at (row, col)" on puzzle A, as a Naked
+// Single, sent with each cell's solution value as its only candidate.
+function placeHint(row: number, col: number): HintResult {
+  return {
+    step: {
+      technique: "naked-singles",
+      actions: [{ kind: "place", row, col, value: SOLUTION_A[row][col] }],
+      reason: { kind: "single-candidate", row, col },
+    },
+    candidates: SOLUTION_A.map((values) => values.map((value) => [value])),
+  };
 }
 
 describe("onComplete", () => {
@@ -244,5 +305,82 @@ describe("a different puzzle", () => {
     enter(1, 1, SOLUTION_A[1][1]);
     rerender(view());
     expect(values()[4]).toBe(String(SOLUTION_A[1][1]));
+  });
+});
+
+describe("a hint that arrives late", () => {
+  // Renders puzzle A with an engine whose hints arrive when the test says.
+  function setup() {
+    const hints = deferredEngine();
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hints.engine}
+      />,
+    );
+    return hints;
+  }
+
+  it("is shown, and Apply places it", async () => {
+    const hints = setup();
+    act(() => cells()[2].click());
+    click("Hint");
+    expect(findButton("Hint")?.disabled).toBe(true);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    // The cell selected before asking is let go, so input can't land in it.
+    expect(selected()).toEqual([]);
+    expect(findButton("Hint")?.disabled).toBe(false);
+    click("Apply");
+    expect(values()[4]).toBe("3");
+    expect(findButton("Apply")).toBeUndefined();
+  });
+
+  it("is dropped if the board changed while it was computed", async () => {
+    const hints = setup();
+    click("Hint");
+    // Without waiting, the user enters a wrong value where the hint points…
+    enter(1, 1, 2);
+    // …and can ask again for the board as it is now.
+    expect(findButton("Hint")?.disabled).toBe(false);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).not.toContain("Place 3 at R2C2");
+    expect(findButton("Apply")).toBeUndefined();
+    expect(values()[4]).toBe("2");
+    expect(selected()).toEqual([4]);
+    // Asking again checks the new board first.
+    click("Hint");
+    expect(container.textContent).toContain("Fix incorrect entries first.");
+    expect(hints.requests).toHaveLength(1);
+  });
+
+  it("is dropped if the user completed the board meanwhile", async () => {
+    const hints = setup();
+    fill(SOLUTION_A, (r, c) => r === 2 && c === 2);
+    click("Hint");
+    enter(2, 2, SOLUTION_A[2][2]);
+    await hints.resolve(placeHint(2, 2));
+    expect(completed()).toBe(true);
+    expect(container.textContent).not.toContain("Place 2 at R3C3");
+  });
+
+  it("is dropped if it fails after an undo", async () => {
+    const hints = setup();
+    click("Hint"); // fills in memo marks before asking
+    press("z", { ctrlKey: true }); // takes them back
+    await hints.reject(new Error("engine went away"));
+    expect(container.textContent).not.toContain("Hint failed");
+    expect(findButton("Hint")?.disabled).toBe(false);
+  });
+
+  it("keeps a cell the user selected while waiting", async () => {
+    const hints = setup();
+    act(() => cells()[2].click());
+    click("Hint");
+    act(() => cells()[8].click());
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(selected()).toEqual([8]);
   });
 });
