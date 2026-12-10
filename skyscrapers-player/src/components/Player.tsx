@@ -52,14 +52,24 @@ export function Player({
   const [confirmReset, setConfirmReset] = useState(false);
   const lastTapRef = useRef<{ r: number; c: number; t: number } | null>(null);
 
-  // Read the latest onComplete through a ref, so a host that passes a new
-  // function on every render is still called once per completion.
+  // Tell the host about each completion once, when `completed` turns true.
+  // The effect also re-runs while the board stays completed (React re-creates
+  // effects when an `<Activity>` boundary is shown again, and on Fast
+  // Refresh), so remember whether this completion was reported: refs survive
+  // those re-runs. The latest onComplete is read through a ref, so a host that
+  // passes a new function on every render is still called once.
   const onCompleteRef = useRef(onComplete);
+  const reportedRef = useRef(false);
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
   useEffect(() => {
-    if (state.completed) onCompleteRef.current?.();
+    if (!state.completed) {
+      reportedRef.current = false;
+    } else if (!reportedRef.current) {
+      reportedRef.current = true;
+      onCompleteRef.current?.();
+    }
   }, [state.completed]);
 
   const dispatch = useCallback(
