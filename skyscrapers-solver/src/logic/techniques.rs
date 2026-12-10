@@ -140,10 +140,8 @@ pub(crate) fn propagate_with(state: &mut SolveState, techniques: &[Technique]) -
             return false;
         }
     }
-    if state.is_complete() && !state.verify_clues() {
-        return false;
-    }
-    true
+    // A filled grid must also meet every clue.
+    !state.is_complete() || state.verify_clues()
 }
 
 /// Enumerate every step available at `state` for techniques of exactly `tier`,
