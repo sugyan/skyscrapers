@@ -69,7 +69,8 @@ function puzzleKey({ board, clues }: Puzzle, solution: number[][]): string {
  * from working there.
  *
  * A dialog the player itself sits in doesn't count, so a host can show the
- * whole player in a modal and keep its shortcuts.
+ * whole player in a modal and keep its shortcuts, even when it mounts the
+ * player in a shadow root inside that modal.
  */
 function isForAnotherElement(
   target: EventTarget | null,
@@ -83,7 +84,22 @@ function isForAnotherElement(
     return true;
   }
   const dialog = target.closest("dialog[open]");
-  return dialog !== null && !dialog.contains(player);
+  return dialog !== null && !containsAcrossShadowRoots(dialog, player);
+}
+
+/**
+ * Whether `node` is `ancestor` or inside it. Unlike `Node.contains`, this
+ * also looks through shadow roots, treating a shadow root's host as its
+ * parent.
+ */
+function containsAcrossShadowRoots(ancestor: Node, node: Node | null): boolean {
+  let current = node;
+  while (current !== null) {
+    if (ancestor.contains(current)) return true;
+    const root = current.getRootNode();
+    current = root instanceof ShadowRoot ? root.host : null;
+  }
+  return false;
 }
 
 function PuzzleSession({

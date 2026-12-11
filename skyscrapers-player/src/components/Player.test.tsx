@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { Activity, StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { SkyscrapersEngine } from "../engine/types";
 import type { Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
@@ -60,9 +60,9 @@ const engine: SkyscrapersEngine = {
 let container: HTMLDivElement;
 let root: Root;
 
-function render(node: ReactNode) {
+function render(node: ReactNode, parent: ParentNode = document.body) {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  parent.appendChild(container);
   root = createRoot(container);
   act(() => root.render(node));
 }
@@ -397,5 +397,30 @@ describe("keyboard shortcuts", () => {
     // Clicking a cell focuses the dialog, its nearest focusable ancestor.
     pressOn(container.querySelector("dialog")!, "3");
     expect(values()[4]).toBe("3");
+  });
+
+  it("still work when the player is in a shadow root inside a dialog", () => {
+    // How a host might keep its own styles apart from the player's.
+    const dialog = document.createElement("dialog");
+    dialog.open = true;
+    const host = dialog.appendChild(document.createElement("div"));
+    document.body.appendChild(dialog);
+    onTestFinished(() => dialog.remove());
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+      />,
+      host.attachShadow({ mode: "open" }),
+    );
+    act(() => cells()[4].click());
+    // The key's target is the dialog, where clicking a cell moves focus...
+    pressOn(dialog, "3");
+    expect(values()[4]).toBe("3");
+    // ...or the shadow host, which is what the window listener sees when
+    // focus is on one of the player's buttons.
+    pressOn(host, "1");
+    expect(values()[4]).toBe("1");
   });
 });
