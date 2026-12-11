@@ -15,10 +15,9 @@ export { HowToPlayModal } from "./components/HowToPlayModal";
 // The player package is transport-neutral: it exposes the
 // `SkyscrapersEngine` interface and the JSON shape Rust returns from
 // `generate_puzzle`, but does NOT ship an engine implementation. Each
-// consumer (web demo, Tauri app, future remote-API client) owns its own
+// consumer (the web demo, a remote-API client, ...) owns its own
 // engine — e.g. `skyscrapers-web/src/engine/wasm-engine.ts` calls into
-// the `skyscrapers-generator` WebAssembly bindings, while the Tauri app
-// invokes Rust commands directly.
+// the `skyscrapers-generator` WebAssembly bindings.
 export type {
   SkyscrapersEngine,
   GenerateResult,
@@ -34,7 +33,7 @@ export type {
 export { DIFFICULTIES, normalizeDifficultyParam } from "./engine/types";
 
 // Transport-neutral helpers for engines that wrap the Rust solver
-// (whether over WebAssembly or Tauri IPC).
+// (whether over WebAssembly or as plain JSON).
 export type { PuzzleResult } from "./engine/puzzle-result";
 export { convertPuzzleResult } from "./engine/puzzle-result";
 export { computeRowColValues } from "./utils/board";

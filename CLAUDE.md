@@ -29,8 +29,7 @@ skyscrapers/
 ├── skyscrapers-cli/          CLI binary (generate + solve)
 ├── skyscrapers-analysis/     Dev-only analysis/benchmarking tools (not shipped)
 ├── skyscrapers-player/       React components + engine interface (npm pkg, not published)
-├── skyscrapers-web/          Demo web app — thin shell around skyscrapers-player
-└── skyscrapers-tauri/        Desktop app (Tauri v2) — same shell, native engine
+└── skyscrapers-web/          Demo web app — thin shell around skyscrapers-player
 ```
 
 There is no separate `skyscrapers-logic` crate: the logic solver lives in
@@ -45,15 +44,12 @@ skyscrapers-solver          ← depends on core
 skyscrapers-generator       ← depends on core, solver, latin-sampler
 skyscrapers-cli             ← depends on core, solver, generator, clap
 skyscrapers-analysis        ← depends on core, solver (analysis-hooks), generator, clap
-skyscrapers-tauri/src-tauri ← depends on core, solver, generator, tauri
 ```
 
 No circular dependencies. Flow is always: core → solver → generator → cli.
 `skyscrapers-analysis` is a development crate for running workspace-wide
 analyses (e.g. regenerating `docs/logic-solver-analysis.md`); it is
 `publish = false` and not part of the end-user surface.
-`skyscrapers-tauri/src-tauri` is excluded from the workspace's
-`default-members` because it pulls in platform webview dependencies.
 
 ### External Dependencies
 
@@ -70,7 +66,7 @@ analyses (e.g. regenerating `docs/logic-solver-analysis.md`); it is
 - **`ParseError`** / **`SolutionParseError`** — Error types for `Puzzle::from_str` / `Solution::from_str`
 
 Enabling the crate's `serde` feature derives `Serialize`/`Deserialize` on these
-types; that is how the WASM bindings and the Tauri commands cross the boundary.
+types; that is how the WASM bindings cross the boundary.
 
 ### Clue Derivation
 
@@ -137,28 +133,25 @@ their necessity. Not part of the end-user surface.
 
 - **`skyscrapers-player`** — React 19 components + the `SkyscrapersEngine` interface. The package is **transport-neutral: it ships no engine implementation**; each host injects its own. It exports `<Player>` (just the board, number pad, controls and hint panel) and `<PuzzleApp>` (the whole app — generation form + `<Player>` + seed footer + How to Play). Not published to npm. Two install paths: the monorepo uses `file:../skyscrapers-player`, and external projects install from the `player-dist` Git branch (`npm install github:sugyan/skyscrapers#player-dist`), which is rebuilt on every push to `main` by `.github/workflows/player-dist.yml`.
 - **`skyscrapers-web`** — Demo application. Owns `WasmEngine` (runs the Rust solver in-process via WebAssembly) and keeps the current puzzle's parameters in the URL query string, then renders `<PuzzleApp>`. Tailwind v4 styling lives in the player; the web app just imports `skyscrapers-player/styles.css`.
-- **`skyscrapers-tauri`** — Desktop app (Tauri v2). Owns `TauriEngine`, which calls the same Rust crates natively over IPC instead of WebAssembly, and renders the same `<PuzzleApp>` with no URL handling.
 
-Anything both hosts need belongs in `<PuzzleApp>`; platform-specific behavior
-stays in the host and is threaded through its `initialRequest` / `onGenerated` /
-`onCleared` callbacks, so the player never learns about URLs or `window.history`.
-The two apps drifted apart when they each had their own copy of this shell, so
-resist reintroducing host-local UI.
+UI that any host would want belongs in `<PuzzleApp>`, not in `skyscrapers-web`,
+so that projects installing the player from `player-dist` get it too.
+Platform-specific behavior stays in the host and is threaded through its
+`initialRequest` / `onGenerated` / `onCleared` callbacks, so the player never
+learns about URLs or `window.history`.
 
 Install + check (run in each package as needed):
 
 ```bash
-# In skyscrapers-player/, skyscrapers-web/, or skyscrapers-tauri/
+# In skyscrapers-player/ or skyscrapers-web/
 npm ci
 npm run lint
 npm run format:check
-npm run typecheck   # player + tauri (the web app typechecks via `npm run build`)
-npm test            # player + web
+npm run typecheck   # player only (the web app typechecks via `npm run build`)
+npm test
 ```
 
-All three packages are linted and format-checked in CI: `web.yml` covers the
-player and web app, `tauri-check.yml` covers the Tauri frontend before its
-(much slower) Rust build.
+Both packages are linted and format-checked in CI by `web.yml`.
 
 The web build additionally depends on the WASM artifact produced by `wasm-pack build --target web skyscrapers-generator` — CI builds this before `npm ci` so the `file:../skyscrapers-generator/pkg` dependency resolves.
 
@@ -170,10 +163,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-These are the same checks `.github/workflows/rust.yml` enforces. They target the
-workspace's `default-members`, which excludes `skyscrapers-tauri/src-tauri`
-(platform webview dependencies); `tauri-check.yml` builds that crate on three
-OSes instead.
+These are the same checks `.github/workflows/rust.yml` enforces.
 
 `skyscrapers-solver` ships a benchmark suite behind the `nightly-bench` feature,
 because it uses the unstable `#![feature(test)]` harness. The feature gate is what

@@ -284,7 +284,7 @@ function PuzzleSession({
     }
     // A newer click asked again, and its answer is the one to show.
     if (hintRequestRef.current !== request) return;
-    // The engine may answer late (Tauri IPC, a remote API). If the board
+    // The engine may answer late (IPC, a remote API). If the board
     // changed meanwhile, the result is about a board that's gone, and its
     // Apply would overwrite the user's newer entries: drop it, leaving the
     // panel and the selection alone. An action that left the board as it was

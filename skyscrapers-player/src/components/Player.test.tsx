@@ -637,7 +637,7 @@ describe("a hint that arrives late", () => {
 
   it.each<[string, unknown, string]>([
     ["an Error", new Error("engine went away"), "engine went away"],
-    // As Tauri's invoke does.
+    // As some IPC bridges do.
     ["a string", "command next_hint failed", "command next_hint failed"],
     ["nothing", undefined, "undefined"],
   ])(
