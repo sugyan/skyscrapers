@@ -7,9 +7,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::{GeneratorParams, generate};
 use skyscrapers_core::{Board, Puzzle, Solution};
-use skyscrapers_solver::{
-    BacktrackingSolver, Difficulty, LogicSolver, Solver, logic::difficulty::Step,
-};
+use skyscrapers_solver::{Difficulty, LogicSolver, logic::difficulty::Step, unique_solution};
 
 #[derive(Serialize)]
 struct PuzzleResult {
@@ -85,25 +83,6 @@ pub fn solve_puzzle(puzzle: JsValue) -> Result<JsValue, JsError> {
             serde_wasm_bindgen::to_value(&solution).map_err(|e| JsError::new(&e.to_string()))
         }
         None => Ok(JsValue::NULL),
-    }
-}
-
-/// The puzzle's solution, if it has exactly one.
-fn unique_solution(puzzle: &Puzzle) -> Option<Solution> {
-    // The logic solver only makes forced deductions, so a solution it
-    // reaches is the only one. It gets there in milliseconds, where the
-    // backtracking solver can take seconds on 8×8 to rule out a second
-    // solution. A puzzle it can't finish, including one with several
-    // solutions, goes to the backtracking solver.
-    if let Some(solution) = LogicSolver.solve(puzzle, 1).pop() {
-        return Some(solution);
-    }
-    // Two solutions are enough to tell that the puzzle has more than one.
-    let mut solutions = BacktrackingSolver.solve(puzzle, 2);
-    if solutions.len() == 1 {
-        solutions.pop()
-    } else {
-        None
     }
 }
 

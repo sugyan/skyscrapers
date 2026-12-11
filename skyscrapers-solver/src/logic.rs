@@ -22,6 +22,10 @@ pub struct SolveResult {
     pub solutions: Vec<Solution>,
     pub difficulty: Option<Difficulty>,
     pub steps: Vec<Step>,
+    /// Whether the solve ran into a contradiction, which proves that the
+    /// puzzle has no solution: every deduction is forced. `false` when the
+    /// puzzle was solved, or when the solver got stuck without deciding.
+    pub contradiction: bool,
 }
 
 /// A solver that uses human-like logical techniques.
@@ -43,6 +47,7 @@ impl LogicSolver {
                 solutions: Vec::new(),
                 difficulty: None,
                 steps: Vec::new(),
+                contradiction: false,
             };
         }
 
@@ -51,6 +56,7 @@ impl LogicSolver {
                 solutions: Vec::new(),
                 difficulty: None,
                 steps: Vec::new(),
+                contradiction: true,
             };
         };
         let init_steps = std::mem::take(&mut state.init_steps);
@@ -74,6 +80,7 @@ impl LogicSolver {
                             max_technique.map_or(Difficulty::Easy, |t| t.difficulty()),
                         ),
                         steps,
+                        contradiction: false,
                     };
                 } else {
                     // Grid is complete but violates clues — contradiction
@@ -81,6 +88,7 @@ impl LogicSolver {
                         solutions: Vec::new(),
                         difficulty: None,
                         steps,
+                        contradiction: true,
                     };
                 }
             }
@@ -109,6 +117,7 @@ impl LogicSolver {
                         solutions: Vec::new(),
                         difficulty: None,
                         steps,
+                        contradiction: true,
                     };
                 }
                 TechniqueResult::NoProgress => {
@@ -117,6 +126,7 @@ impl LogicSolver {
                         solutions: Vec::new(),
                         difficulty: None,
                         steps,
+                        contradiction: false,
                     };
                 }
             }
@@ -255,6 +265,7 @@ mod tests {
         let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
         assert_eq!(result.solutions.len(), 1);
         assert_eq!(result.solutions[0], sol);
+        assert!(!result.contradiction);
     }
 
     #[test]
@@ -265,6 +276,8 @@ mod tests {
         let puzzle = Puzzle { board, clues };
         let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
         assert!(result.solutions.is_empty());
+        // Stuck, which says nothing about whether a solution exists.
+        assert!(!result.contradiction);
     }
 
     #[test]
@@ -442,6 +455,22 @@ mod tests {
         let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
         assert_eq!(result.solutions.len(), 1, "n=4 seed=15 should be solvable");
         assert_eq!(result.difficulty, Some(Difficulty::Hard));
+    }
+
+    #[test]
+    fn solve_reports_contradiction_when_puzzle_has_no_solution() {
+        // The top clue 2 over a 1 forces a 4 below it, and row 1 already has
+        // its 4.
+        let puzzle = build_puzzle_with_clues(4, &[(0, 0, 1), (1, 3, 4)], &[(0, 2)], &[], &[], &[]);
+        let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
+        assert!(result.solutions.is_empty());
+        assert!(result.contradiction);
+
+        // Givens that repeat a value in a row fail before any technique runs.
+        let puzzle = build_puzzle_with_clues(4, &[(0, 0, 2), (0, 3, 2)], &[], &[], &[], &[]);
+        let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
+        assert!(result.solutions.is_empty());
+        assert!(result.contradiction);
     }
 
     #[test]
