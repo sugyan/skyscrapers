@@ -62,11 +62,15 @@ analyses (e.g. regenerating `docs/logic-solver-analysis.md`); it is
 - **`Solution`** — A complete n×n grid (1-based values). `new(n, cells)`, `n()`, `get(r, c)`, `cells()`, `Display`
 - **`Board`** — An n×n grid with optional cells. `new_empty(n)`, `get(r, c)`, `set(r, c, v)`
 - **`Clues`** — Clue numbers for all 4 directions. `new_all_none(n)`, `from_solution(sol)`, per-direction accessors/setters
-- **`Puzzle`** — `Board` + `Clues`. `Display` (box format), `FromStr` (parses box format)
+- **`Puzzle`** — `Board` + `Clues`. `Display` (box format), `FromStr` (parses box format), `validate()`
 - **`ParseError`** / **`SolutionParseError`** — Error types for `Puzzle::from_str` / `Solution::from_str`
+- **`ValidationError`** — Error type for `Puzzle::validate`
 
 Enabling the crate's `serde` feature derives `Serialize`/`Deserialize` on these
 types; that is how the WASM bindings cross the boundary.
+Deserializing skips the size and range checks the constructors and setters
+make, and the solvers rely on them, so check a deserialized puzzle with
+`Puzzle::validate` before solving it.
 
 ### Clue Derivation
 
@@ -96,8 +100,12 @@ until the logic solver rates a puzzle at exactly that tier, and returns
 the hardest tier it needed. It backs both the difficulty rating on generated
 puzzles and the player's hint button.
 
-- `solve_with_difficulty(puzzle, limit) -> SolveResult` — full solve with a step trace
+- `solve_with_difficulty(puzzle, limit) -> SolveResult` — full solve with a step trace. Without a solution, `SolveResult::contradiction` tells a puzzle with no solution apart from one the solver got stuck on
 - `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, used for hints
+
+`skyscrapers_solver::unique_solution(puzzle)` combines the two solvers to find a
+puzzle's only solution: the logic solver first, and the backtracking solver
+only for a puzzle the logic solver got stuck on. The WASM `solve_puzzle` uses it.
 
 `Difficulty` has five tiers: `Easy`, `Medium`, `Hard`, `Expert`, `Master`. A
 puzzle's tier is the hardest technique its solve required, so adding a *weaker*

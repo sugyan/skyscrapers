@@ -10,7 +10,7 @@ Backtracking solver with constraint propagation and MRV (Minimum Remaining Value
 
 ### LogicSolver
 
-Applies human-traceable techniques in order of difficulty. Does not use backtracking — if no technique can make progress, the puzzle is reported as unsolvable. Returns the difficulty rating based on the hardest technique required.
+Applies human-traceable techniques in order of difficulty. Does not use backtracking — if no technique can make progress, the puzzle is reported as unsolvable. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
 
 #### Techniques (in application order)
 
@@ -38,6 +38,10 @@ Applies human-traceable techniques in order of difficulty. Does not use backtrac
 - **Master** — Requires forcing-chain reasoning (assumption-based)
 
 See [docs/logic-solver-analysis.md](https://github.com/sugyan/skyscrapers/blob/main/docs/logic-solver-analysis.md) for the full target-yield and technique-necessity analysis.
+
+## unique_solution
+
+`unique_solution(&puzzle)` returns a puzzle's solution when it has exactly one. It runs the logic solver first, and the backtracking solver only when the logic solver gets stuck. The backtracking search has no time limit, so a puzzle the logic solver gets stuck on can take seconds on 8×8.
 
 ## Benchmarks
 

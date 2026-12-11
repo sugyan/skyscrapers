@@ -1,4 +1,4 @@
-use crate::Solution;
+use crate::{Solution, ValidationError};
 
 /// Clue numbers for all four directions.
 ///
@@ -136,6 +136,24 @@ impl Clues {
         assert!(i < self.n, "index out of bounds");
         if let Some(x) = v {
             assert!(x >= 1 && x <= self.n as u8, "clue value must be in 1..=n");
+        }
+    }
+
+    /// Checks what [`Clues::new_all_none`] and the setters guarantee: `n` in
+    /// `1..=9`, `n` clues on each side, and values in `1..=n`.
+    pub(crate) fn validate(&self) -> Result<(), ValidationError> {
+        let n = self.n;
+        if !(1..=9).contains(&n) {
+            return Err(ValidationError::InvalidSize(n));
+        }
+        let sides = [&self.top, &self.bottom, &self.left, &self.right];
+        if sides.iter().any(|side| side.len() != n) {
+            return Err(ValidationError::CluesLength(n));
+        }
+        let mut values = sides.into_iter().flatten().flatten().copied();
+        match values.find(|&v| !(1..=n).contains(&usize::from(v))) {
+            Some(v) => Err(ValidationError::ClueOutOfRange(v, n)),
+            None => Ok(()),
         }
     }
 }
@@ -290,6 +308,35 @@ mod tests {
     fn clues_get_index_out_of_bounds() {
         let clues = Clues::new_all_none(3);
         let _ = clues.bottom(3);
+    }
+
+    #[test]
+    fn validate_accepts_clues_from_solution() {
+        let sol = Solution::new(3, vec![vec![1, 2, 3], vec![2, 3, 1], vec![3, 1, 2]]);
+        assert_eq!(Clues::from_solution(&sol).validate(), Ok(()));
+    }
+
+    #[test]
+    fn validate_rejects_size_out_of_range() {
+        let mut clues = Clues::new_all_none(3);
+        clues.n = 10;
+        assert_eq!(clues.validate(), Err(ValidationError::InvalidSize(10)));
+    }
+
+    #[test]
+    fn validate_rejects_wrong_length() {
+        let mut clues = Clues::new_all_none(3);
+        clues.right.pop();
+        assert_eq!(clues.validate(), Err(ValidationError::CluesLength(3)));
+    }
+
+    #[test]
+    fn validate_rejects_value_out_of_range() {
+        for v in [0, 4, 7] {
+            let mut clues = Clues::new_all_none(3);
+            clues.left[1] = Some(v);
+            assert_eq!(clues.validate(), Err(ValidationError::ClueOutOfRange(v, 3)));
+        }
     }
 
     #[test]
