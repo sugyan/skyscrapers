@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { withAllCandidatesFilled } from "./board";
+import { boardsEqual, withAllCandidatesFilled } from "./board";
 import type { BoardCell } from "../state/types";
 
 function makeBoard(
@@ -107,5 +107,32 @@ describe("withAllCandidatesFilled", () => {
         ]);
       }
     }
+  });
+});
+
+describe("boardsEqual", () => {
+  it("compares values and pencil marks, not objects", () => {
+    const board = () =>
+      makeBoard([
+        [{ v: 1, given: true }, { cands: [2, 3] }],
+        [null, { v: 1 }],
+      ]);
+    expect(boardsEqual(board(), board())).toBe(true);
+    const reordered = board();
+    reordered[0][1].candidates = new Set([3, 2]);
+    expect(boardsEqual(board(), reordered)).toBe(true);
+  });
+
+  it("tells boards apart by a value", () => {
+    const a = makeBoard([[{ v: 1 }, null]]);
+    expect(boardsEqual(a, makeBoard([[{ v: 2 }, null]]))).toBe(false);
+    expect(boardsEqual(a, makeBoard([[null, null]]))).toBe(false);
+  });
+
+  it("tells boards apart by a pencil mark", () => {
+    const a = makeBoard([[{ cands: [2, 3] }]]);
+    expect(boardsEqual(a, makeBoard([[{ cands: [2] }]]))).toBe(false);
+    expect(boardsEqual(a, makeBoard([[{ cands: [2, 4] }]]))).toBe(false);
+    expect(boardsEqual(a, makeBoard([[null]]))).toBe(false);
   });
 });

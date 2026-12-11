@@ -50,6 +50,29 @@ export function withAllCandidatesFilled(board: BoardCell[][]): BoardCell[][] {
   return changed ? next : board;
 }
 
+/**
+ * Whether two boards of the same puzzle hold the same values and pencil
+ * marks, whether or not they are the same objects.
+ */
+export function boardsEqual(a: BoardCell[][], b: BoardCell[][]): boolean {
+  if (a === b) return true;
+  return (
+    a.length === b.length &&
+    a.every(
+      (row, r) =>
+        row.length === b[r].length &&
+        row.every((cell, c) => {
+          const other = b[r][c];
+          return (
+            cell.value === other.value &&
+            cell.candidates.size === other.candidates.size &&
+            [...cell.candidates].every((v) => other.candidates.has(v))
+          );
+        }),
+    )
+  );
+}
+
 export function blockedValuesAt(
   board: BoardCell[][],
   row: number,

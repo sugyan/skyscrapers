@@ -9,6 +9,12 @@ interface GameControlsProps {
   onUndo: () => void;
   onReset: () => void;
   onHint: () => void;
+  /**
+   * The engine is working on a hint for the board on screen. Hint looks busy
+   * but stays clickable: a click asks again, and the pending answer is
+   * dropped.
+   */
+  hintPending: boolean;
   onCheck: () => void;
   onFillCandidates: () => void;
 }
@@ -21,6 +27,7 @@ export function GameControls({
   onUndo,
   onReset,
   onHint,
+  hintPending,
   onCheck,
   onFillCandidates,
 }: GameControlsProps) {
@@ -73,6 +80,9 @@ export function GameControls({
     "px-4 py-2 text-base border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation select-none";
   const secondaryBtn =
     "px-3 py-1.5 text-sm border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation select-none";
+  // Busy rather than disabled: disabling the focused button would drop
+  // keyboard focus, and an answer that never comes would lock it.
+  const hintBtn = `${secondaryBtn} aria-busy:opacity-50 aria-busy:cursor-progress`;
 
   return (
     <div className="flex flex-col gap-2 my-4 w-full max-w-md">
@@ -108,7 +118,7 @@ export function GameControls({
         </div>
       )}
       <div className="grid grid-cols-3 gap-2">
-        <button className={secondaryBtn} onClick={onHint}>
+        <button className={hintBtn} onClick={onHint} aria-busy={hintPending}>
           Hint
         </button>
         <button className={secondaryBtn} onClick={onFillCandidates}>

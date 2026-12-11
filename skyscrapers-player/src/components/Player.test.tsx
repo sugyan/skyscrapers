@@ -2,7 +2,7 @@
 import { Activity, StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
-import type { SkyscrapersEngine } from "../engine/types";
+import type { HintResult, SkyscrapersEngine } from "../engine/types";
 import type { Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player } from "./Player";
@@ -149,6 +149,70 @@ function fill(
 
 function completed(): boolean {
   return container.textContent?.includes("Completed!") ?? false;
+}
+
+function findButton(label: string): HTMLButtonElement | undefined {
+  return Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent === label,
+  );
+}
+
+function click(label: string) {
+  const button = findButton(label);
+  if (!button) throw new Error(`no "${label}" button`);
+  act(() => button.click());
+}
+
+// Indices into cells() of the selected cells.
+function selected(): number[] {
+  return cells().flatMap((cell, i) =>
+    cell.classList.contains("ring-selected-ring") ? [i] : [],
+  );
+}
+
+interface DeferredHint {
+  resolve: (hint: HintResult | null) => void;
+  reject: (reason: unknown) => void;
+}
+
+// An engine whose requestHint returns a deferred promise that the test
+// settles when it chooses, like an engine answering over IPC or the network
+// while the user carries on.
+function deferredEngine() {
+  const requests: DeferredHint[] = [];
+  // Settles a request inside act(), so whatever its result does to the player
+  // is rendered before the test looks. `index` picks the request as
+  // Array.prototype.at does: by default, the latest.
+  const settle = (how: (request: DeferredHint) => void, index: number) =>
+    act(async () => how(requests.at(index)!));
+  const deferred: SkyscrapersEngine = {
+    ...engine,
+    requestHint: () =>
+      new Promise((resolve, reject) => {
+        requests.push({ resolve, reject });
+      }),
+  };
+  return {
+    engine: deferred,
+    requests,
+    resolve: (hint: HintResult | null, index = -1) =>
+      settle((r) => r.resolve(hint), index),
+    reject: (reason: unknown, index = -1) =>
+      settle((r) => r.reject(reason), index),
+  };
+}
+
+// The step "Place <solution value> at (row, col)" on puzzle A, as a Naked
+// Single, sent with each cell's solution value as its only candidate.
+function placeHint(row: number, col: number): HintResult {
+  return {
+    step: {
+      technique: "naked-singles",
+      actions: [{ kind: "place", row, col, value: SOLUTION_A[row][col] }],
+      reason: { kind: "single-candidate", row, col },
+    },
+    candidates: SOLUTION_A.map((values) => values.map((value) => [value])),
+  };
 }
 
 describe("onComplete", () => {
@@ -423,4 +487,167 @@ describe("keyboard shortcuts", () => {
     pressOn(host, "1");
     expect(values()[4]).toBe("1");
   });
+});
+
+describe("a hint that arrives late", () => {
+  // Renders puzzle A with an engine whose hints arrive when the test says.
+  function setup() {
+    const hints = deferredEngine();
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hints.engine}
+      />,
+    );
+    return hints;
+  }
+
+  // Whether Hint shows that the engine is working on it.
+  function busy(): boolean {
+    return findButton("Hint")?.getAttribute("aria-busy") === "true";
+  }
+
+  const AUTO_FILLED = "Memo marks were filled in automatically";
+
+  it("is shown, and Apply places it", async () => {
+    const hints = setup();
+    act(() => cells()[2].click());
+    click("Hint");
+    expect(busy()).toBe(true);
+    // Busy, but not disabled, which would drop keyboard focus.
+    expect(findButton("Hint")?.disabled).toBe(false);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(container.textContent).toContain(AUTO_FILLED);
+    // The cell selected before asking is let go, so input can't land in it.
+    expect(selected()).toEqual([]);
+    expect(busy()).toBe(false);
+    click("Apply");
+    expect(values()[4]).toBe("3");
+    expect(findButton("Apply")).toBeUndefined();
+  });
+
+  it("is dropped if the board changed while it was computed", async () => {
+    const hints = setup();
+    click("Hint");
+    // Without waiting, the user enters a wrong value where the hint points…
+    enter(1, 1, 2);
+    // …so there is nothing to wait for.
+    expect(busy()).toBe(false);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).not.toContain("Place 3 at R2C2");
+    expect(findButton("Apply")).toBeUndefined();
+    expect(values()[4]).toBe("2");
+    expect(selected()).toEqual([4]);
+    // Asking again checks the new board first.
+    click("Hint");
+    expect(container.textContent).toContain("Fix incorrect entries first.");
+    expect(hints.requests).toHaveLength(1);
+  });
+
+  it("is dropped without letting go of the cell selected before asking", async () => {
+    const hints = setup();
+    act(() => cells()[4].click());
+    click("Hint");
+    press("2"); // into the selected cell, which stays selected
+    await hints.resolve(placeHint(1, 1));
+    expect(findButton("Apply")).toBeUndefined();
+    expect(selected()).toEqual([4]);
+  });
+
+  it("is dropped if the user completed the board meanwhile", async () => {
+    const hints = setup();
+    fill(SOLUTION_A, (r, c) => r === 2 && c === 2);
+    click("Hint");
+    enter(2, 2, SOLUTION_A[2][2]);
+    await hints.resolve(placeHint(2, 2));
+    expect(completed()).toBe(true);
+    expect(container.textContent).not.toContain("Place 2 at R3C3");
+  });
+
+  it("is dropped if it fails after an undo", async () => {
+    const hints = setup();
+    click("Hint"); // fills in memo marks before asking
+    press("z", { ctrlKey: true }); // takes them back
+    expect(busy()).toBe(false);
+    await hints.reject(new Error("engine went away"));
+    expect(container.textContent).not.toContain("Hint failed");
+    expect(busy()).toBe(false);
+  });
+
+  it("is shown after actions that left the board as it was", async () => {
+    const hints = setup();
+    click("Hint"); // fills in memo marks before asking
+    click("Fill memo"); // nothing left to fill
+    act(() => cells()[0].click());
+    press("2"); // the cell is a given
+    expect(busy()).toBe(true);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(container.textContent).toContain(AUTO_FILLED);
+  });
+
+  it("keeps a cell the user selected while waiting", async () => {
+    const hints = setup();
+    act(() => cells()[2].click());
+    click("Hint");
+    act(() => cells()[8].click());
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(selected()).toEqual([8]);
+  });
+
+  describe("after Hint is clicked again", () => {
+    it("is dropped if it comes after the newer answer", async () => {
+      const hints = setup();
+      click("Hint");
+      click("Hint");
+      expect(hints.requests).toHaveLength(2);
+      await hints.resolve(placeHint(1, 1), 1);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      // The first click filled in the memo marks.
+      expect(container.textContent).toContain(AUTO_FILLED);
+      await hints.resolve(placeHint(2, 2), 0);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      expect(container.textContent).not.toContain("Place 2 at R3C3");
+    });
+
+    it("is dropped if it comes first, and Hint keeps waiting", async () => {
+      const hints = setup();
+      click("Hint");
+      click("Hint");
+      await hints.resolve(placeHint(2, 2), 0);
+      expect(container.textContent).not.toContain("Place 2 at R3C3");
+      expect(busy()).toBe(true);
+      await hints.resolve(placeHint(1, 1), 1);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      expect(busy()).toBe(false);
+    });
+  });
+
+  it("says so if there is no hint", async () => {
+    const hints = setup();
+    click("Hint");
+    await hints.resolve(null);
+    expect(container.textContent).toContain("No hint available.");
+    expect(container.textContent).toContain(AUTO_FILLED);
+    expect(busy()).toBe(false);
+  });
+
+  it.each<[string, unknown, string]>([
+    ["an Error", new Error("engine went away"), "engine went away"],
+    // As Tauri's invoke does.
+    ["a string", "command next_hint failed", "command next_hint failed"],
+    ["nothing", undefined, "undefined"],
+  ])(
+    "reports a failure if the engine rejects with %s",
+    async (_, reason, message) => {
+      const hints = setup();
+      click("Hint");
+      await hints.reject(reason);
+      expect(container.textContent).toContain(`Hint failed: ${message}`);
+      expect(busy()).toBe(false);
+    },
+  );
 });
