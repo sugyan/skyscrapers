@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.1.5](https://github.com/sugyan/skyscrapers/compare/skyscrapers-tauri/v0.1.4...skyscrapers-tauri/v0.1.5) - 2026-12-11
+- Add `onComplete` to `<Player>`, and complete only a board that matches the solution by @sugyan in https://github.com/sugyan/skyscrapers/pull/80
+- Ignore keys meant for form fields and dialogs in `<Player>`'s shortcuts by @sugyan in https://github.com/sugyan/skyscrapers/pull/81
+- Drop a hint that arrives after the board changed by @sugyan in https://github.com/sugyan/skyscrapers/pull/82
+- Add `solve_puzzle` to the generator WebAssembly by @sugyan in https://github.com/sugyan/skyscrapers/pull/84
+
 ## [v0.1.4](https://github.com/sugyan/skyscrapers/compare/skyscrapers-tauri/v0.1.3...skyscrapers-tauri/v0.1.4) - 2026-07-28
 - Name both ALS groups in the ALS-XZ hint text by @sugyan in https://github.com/sugyan/skyscrapers/pull/67
 - Auto-detect and display difficulty for "Any" generation by @sugyan in https://github.com/sugyan/skyscrapers/pull/69
