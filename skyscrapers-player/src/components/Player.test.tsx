@@ -132,20 +132,21 @@ function selected(): number[] {
   );
 }
 
-interface PendingHint {
+interface DeferredHint {
   resolve: (hint: HintResult | null) => void;
-  reject: (error: Error) => void;
+  reject: (reason: unknown) => void;
 }
 
 // An engine whose requestHint returns a deferred promise that the test
 // settles when it chooses, like an engine answering over IPC or the network
 // while the user carries on.
 function deferredEngine() {
-  const requests: PendingHint[] = [];
-  // Settles the latest request inside act(), so whatever its result does to
-  // the player is rendered before the test looks.
-  const settle = (how: (request: PendingHint) => void) =>
-    act(async () => how(requests.at(-1)!));
+  const requests: DeferredHint[] = [];
+  // Settles a request inside act(), so whatever its result does to the player
+  // is rendered before the test looks. `index` picks the request as
+  // Array.prototype.at does: by default, the latest.
+  const settle = (how: (request: DeferredHint) => void, index: number) =>
+    act(async () => how(requests.at(index)!));
   const deferred: SkyscrapersEngine = {
     ...engine,
     requestHint: () =>
@@ -156,8 +157,10 @@ function deferredEngine() {
   return {
     engine: deferred,
     requests,
-    resolve: (hint: HintResult | null) => settle((r) => r.resolve(hint)),
-    reject: (error: Error) => settle((r) => r.reject(error)),
+    resolve: (hint: HintResult | null, index = -1) =>
+      settle((r) => r.resolve(hint), index),
+    reject: (reason: unknown, index = -1) =>
+      settle((r) => r.reject(reason), index),
   };
 }
 
@@ -322,16 +325,26 @@ describe("a hint that arrives late", () => {
     return hints;
   }
 
+  // Whether Hint shows that the engine is working on it.
+  function busy(): boolean {
+    return findButton("Hint")?.getAttribute("aria-busy") === "true";
+  }
+
+  const AUTO_FILLED = "Memo marks were filled in automatically";
+
   it("is shown, and Apply places it", async () => {
     const hints = setup();
     act(() => cells()[2].click());
     click("Hint");
-    expect(findButton("Hint")?.disabled).toBe(true);
+    expect(busy()).toBe(true);
+    // Busy, but not disabled, which would drop keyboard focus.
+    expect(findButton("Hint")?.disabled).toBe(false);
     await hints.resolve(placeHint(1, 1));
     expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(container.textContent).toContain(AUTO_FILLED);
     // The cell selected before asking is let go, so input can't land in it.
     expect(selected()).toEqual([]);
-    expect(findButton("Hint")?.disabled).toBe(false);
+    expect(busy()).toBe(false);
     click("Apply");
     expect(values()[4]).toBe("3");
     expect(findButton("Apply")).toBeUndefined();
@@ -342,8 +355,8 @@ describe("a hint that arrives late", () => {
     click("Hint");
     // Without waiting, the user enters a wrong value where the hint points…
     enter(1, 1, 2);
-    // …and can ask again for the board as it is now.
-    expect(findButton("Hint")?.disabled).toBe(false);
+    // …so there is nothing to wait for.
+    expect(busy()).toBe(false);
     await hints.resolve(placeHint(1, 1));
     expect(container.textContent).not.toContain("Place 3 at R2C2");
     expect(findButton("Apply")).toBeUndefined();
@@ -353,6 +366,16 @@ describe("a hint that arrives late", () => {
     click("Hint");
     expect(container.textContent).toContain("Fix incorrect entries first.");
     expect(hints.requests).toHaveLength(1);
+  });
+
+  it("is dropped without letting go of the cell selected before asking", async () => {
+    const hints = setup();
+    act(() => cells()[4].click());
+    click("Hint");
+    press("2"); // into the selected cell, which stays selected
+    await hints.resolve(placeHint(1, 1));
+    expect(findButton("Apply")).toBeUndefined();
+    expect(selected()).toEqual([4]);
   });
 
   it("is dropped if the user completed the board meanwhile", async () => {
@@ -369,9 +392,22 @@ describe("a hint that arrives late", () => {
     const hints = setup();
     click("Hint"); // fills in memo marks before asking
     press("z", { ctrlKey: true }); // takes them back
+    expect(busy()).toBe(false);
     await hints.reject(new Error("engine went away"));
     expect(container.textContent).not.toContain("Hint failed");
-    expect(findButton("Hint")?.disabled).toBe(false);
+    expect(busy()).toBe(false);
+  });
+
+  it("is shown after actions that left the board as it was", async () => {
+    const hints = setup();
+    click("Hint"); // fills in memo marks before asking
+    click("Fill memo"); // nothing left to fill
+    act(() => cells()[0].click());
+    press("2"); // the cell is a given
+    expect(busy()).toBe(true);
+    await hints.resolve(placeHint(1, 1));
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    expect(container.textContent).toContain(AUTO_FILLED);
   });
 
   it("keeps a cell the user selected while waiting", async () => {
@@ -383,4 +419,57 @@ describe("a hint that arrives late", () => {
     expect(container.textContent).toContain("Place 3 at R2C2");
     expect(selected()).toEqual([8]);
   });
+
+  describe("after Hint is clicked again", () => {
+    it("is dropped if it comes after the newer answer", async () => {
+      const hints = setup();
+      click("Hint");
+      click("Hint");
+      expect(hints.requests).toHaveLength(2);
+      await hints.resolve(placeHint(1, 1), 1);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      // The first click filled in the memo marks.
+      expect(container.textContent).toContain(AUTO_FILLED);
+      await hints.resolve(placeHint(2, 2), 0);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      expect(container.textContent).not.toContain("Place 2 at R3C3");
+    });
+
+    it("is dropped if it comes first, and Hint keeps waiting", async () => {
+      const hints = setup();
+      click("Hint");
+      click("Hint");
+      await hints.resolve(placeHint(2, 2), 0);
+      expect(container.textContent).not.toContain("Place 2 at R3C3");
+      expect(busy()).toBe(true);
+      await hints.resolve(placeHint(1, 1), 1);
+      expect(container.textContent).toContain("Place 3 at R2C2");
+      expect(busy()).toBe(false);
+    });
+  });
+
+  it("says so if there is no hint", async () => {
+    const hints = setup();
+    click("Hint");
+    await hints.resolve(null);
+    expect(container.textContent).toContain("No hint available.");
+    expect(container.textContent).toContain(AUTO_FILLED);
+    expect(busy()).toBe(false);
+  });
+
+  it.each<[string, unknown, string]>([
+    ["an Error", new Error("engine went away"), "engine went away"],
+    // As Tauri's invoke does.
+    ["a string", "command next_hint failed", "command next_hint failed"],
+    ["nothing", undefined, "undefined"],
+  ])(
+    "reports a failure if the engine rejects with %s",
+    async (_, reason, message) => {
+      const hints = setup();
+      click("Hint");
+      await hints.reject(reason);
+      expect(container.textContent).toContain(`Hint failed: ${message}`);
+      expect(busy()).toBe(false);
+    },
+  );
 });
