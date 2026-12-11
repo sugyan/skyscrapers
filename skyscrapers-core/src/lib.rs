@@ -9,5 +9,5 @@ mod solution;
 pub use board::Board;
 pub use clues::Clues;
 pub use parse::ParseError;
-pub use puzzle::Puzzle;
+pub use puzzle::{Puzzle, ValidationError};
 pub use solution::{Solution, SolutionParseError};
