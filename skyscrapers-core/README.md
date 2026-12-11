@@ -9,8 +9,9 @@ Shared domain types for the Skyscrapers workspace. Every other crate in the work
 | `Solution` | A complete `n×n` grid of values in `1..=n` (a filled Latin square). |
 | `Board` | An `n×n` grid where each cell is either a fixed value or empty — the player-facing surface. |
 | `Clues` | The four edge clues (top, bottom, left, right), each `Option<u8>`. |
-| `Puzzle` | A `Board` paired with `Clues`. Implements `Display` and `FromStr` for the text format used by the CLI. |
+| `Puzzle` | A `Board` paired with `Clues`. Implements `Display` and `FromStr` for the text format used by the CLI. `validate()` checks that it is well formed. |
 | `ParseError`, `SolutionParseError` | Errors returned by the corresponding `FromStr` impls. |
+| `ValidationError` | Error returned by `Puzzle::validate`. |
 
 ## Clue derivation
 
@@ -24,4 +25,4 @@ Shared domain types for the Skyscrapers workspace. Every other crate in the work
 
 ## Features
 
-- `serde` — derives `Serialize` / `Deserialize` for the public types. Used by the WASM bindings in `skyscrapers-generator`.
+- `serde` — derives `Serialize` / `Deserialize` for the public types. Used by the WASM bindings in `skyscrapers-generator`. Deserializing skips the size and range checks that the constructors and setters make, so check a deserialized puzzle with `Puzzle::validate` before handing it to a solver.

@@ -66,11 +66,15 @@ analyses (e.g. regenerating `docs/logic-solver-analysis.md`); it is
 - **`Solution`** — A complete n×n grid (1-based values). `new(n, cells)`, `n()`, `get(r, c)`, `cells()`, `Display`
 - **`Board`** — An n×n grid with optional cells. `new_empty(n)`, `get(r, c)`, `set(r, c, v)`
 - **`Clues`** — Clue numbers for all 4 directions. `new_all_none(n)`, `from_solution(sol)`, per-direction accessors/setters
-- **`Puzzle`** — `Board` + `Clues`. `Display` (box format), `FromStr` (parses box format)
+- **`Puzzle`** — `Board` + `Clues`. `Display` (box format), `FromStr` (parses box format), `validate()`
 - **`ParseError`** / **`SolutionParseError`** — Error types for `Puzzle::from_str` / `Solution::from_str`
+- **`ValidationError`** — Error type for `Puzzle::validate`
 
 Enabling the crate's `serde` feature derives `Serialize`/`Deserialize` on these
 types; that is how the WASM bindings and the Tauri commands cross the boundary.
+Deserializing skips the size and range checks the constructors and setters
+make, and the solvers rely on them, so check a deserialized puzzle with
+`Puzzle::validate` before solving it.
 
 ### Clue Derivation
 

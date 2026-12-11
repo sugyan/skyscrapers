@@ -66,13 +66,20 @@ pub fn generate_puzzle(n: u8, seed: u64, difficulty: Option<String>) -> Result<J
 /// Solve `puzzle`, given in the shape of `generate_puzzle`'s `puzzle`.
 ///
 /// Returns the solution in the shape of `generate_puzzle`'s `solution`, or
-/// `null` when the puzzle has no solution or more than one. A host that
-/// receives a puzzle without its solution (a daily puzzle from a server, or
-/// a puzzle shared in a link) can get the solution `<Player>` needs here.
+/// `null` when the puzzle has no solution or more than one. Throws when the
+/// puzzle is malformed: a size outside 1..=9, a board or clue list of the
+/// wrong length, or a value outside 1..=n. A host that receives a puzzle
+/// without its solution (a daily puzzle from a server, or a puzzle shared in
+/// a link) can get the solution `<Player>` needs here.
 #[wasm_bindgen]
 pub fn solve_puzzle(puzzle: JsValue) -> Result<JsValue, JsError> {
     let puzzle: Puzzle =
         serde_wasm_bindgen::from_value(puzzle).map_err(|e| JsError::new(&e.to_string()))?;
+    // Deserializing skips the checks that `Board` and `Clues` make when they
+    // are built, and the solvers index and shift by the puzzle's values.
+    puzzle
+        .validate()
+        .map_err(|e| JsError::new(&e.to_string()))?;
     match unique_solution(&puzzle) {
         Some(solution) => {
             serde_wasm_bindgen::to_value(&solution).map_err(|e| JsError::new(&e.to_string()))

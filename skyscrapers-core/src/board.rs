@@ -1,3 +1,5 @@
+use crate::ValidationError;
+
 /// An n×n board with possibly undetermined cells.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -44,11 +46,80 @@ impl Board {
         }
         self.cells[r][c] = v;
     }
+
+    /// Checks what [`Board::new_empty`] and [`Board::set`] guarantee: `n` in
+    /// `1..=9`, `n` rows of `n` cells, and values in `1..=n`.
+    pub(crate) fn validate(&self) -> Result<(), ValidationError> {
+        let n = self.n;
+        if !(1..=9).contains(&n) {
+            return Err(ValidationError::InvalidSize(n));
+        }
+        if self.cells.len() != n || self.cells.iter().any(|row| row.len() != n) {
+            return Err(ValidationError::BoardShape(n));
+        }
+        let mut values = self.cells.iter().flatten().flatten().copied();
+        match values.find(|&v| !(1..=n).contains(&usize::from(v))) {
+            Some(v) => Err(ValidationError::CellOutOfRange(v, n)),
+            None => Ok(()),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Clues, Puzzle};
+
+    #[test]
+    fn validate_accepts_board_from_constructor() {
+        let mut board = Board::new_empty(3);
+        board.set(0, 0, Some(3));
+        assert_eq!(board.validate(), Ok(()));
+    }
+
+    #[test]
+    fn validate_rejects_size_out_of_range() {
+        for n in [0, 10] {
+            let board = Board {
+                n,
+                cells: vec![vec![None; n]; n],
+            };
+            assert_eq!(board.validate(), Err(ValidationError::InvalidSize(n)));
+        }
+    }
+
+    #[test]
+    fn validate_rejects_wrong_shape() {
+        let short_board = Board {
+            n: 3,
+            cells: vec![vec![None; 3]; 2],
+        };
+        let short_row = Board {
+            n: 3,
+            cells: vec![vec![None; 3], vec![None; 2], vec![None; 3]],
+        };
+        for board in [short_board, short_row] {
+            assert_eq!(board.validate(), Err(ValidationError::BoardShape(3)));
+        }
+    }
+
+    #[test]
+    fn validate_rejects_value_out_of_range() {
+        for v in [0, 4, 17] {
+            let mut board = Board::new_empty(3);
+            board.cells[2][1] = Some(v);
+            assert_eq!(board.validate(), Err(ValidationError::CellOutOfRange(v, 3)));
+            // `Puzzle::validate` reports it too.
+            let puzzle = Puzzle {
+                board,
+                clues: Clues::new_all_none(3),
+            };
+            assert_eq!(
+                puzzle.validate(),
+                Err(ValidationError::CellOutOfRange(v, 3))
+            );
+        }
+    }
 
     #[test]
     fn board_empty_and_set() {
