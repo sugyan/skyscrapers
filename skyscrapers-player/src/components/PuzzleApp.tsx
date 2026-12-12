@@ -67,8 +67,8 @@ function formatGenerateError(
  *
  * Platform differences stay in the host via plain callbacks, so this component
  * needs no knowledge of URLs, `window.history`, or which transport the engine
- * speaks. `skyscrapers-web` supplies URL read/write; the Tauri app supplies
- * nothing at all.
+ * speaks. `skyscrapers-web` supplies URL read/write; a host with nothing to
+ * keep in sync can leave every callback out.
  */
 export function PuzzleApp({
   engine,

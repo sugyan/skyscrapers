@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Embeddable React component for playing Skyscrapers puzzles, with a pluggable engine interface (consumers provide the engine: WASM, Tauri IPC, remote API, etc.).",
+  "description": "Embeddable React component for playing Skyscrapers puzzles, with a pluggable engine interface (consumers provide the engine: WASM, native IPC, remote API, etc.).",
   "license": "MIT",
   "files": [
     "dist",

@@ -19,11 +19,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      # Every cargo invocation below is deliberately left without
-      # `--workspace`: the workspace's `default-members` excludes
-      # `skyscrapers-tauri/src-tauri`, which needs webkit2gtk/GTK system
-      # packages on Linux. The Tauri crate is built on three OSes by
-      # `tauri-check.yml` instead.
       - name: Format check
         run: cargo fmt --check
       - name: Clippy

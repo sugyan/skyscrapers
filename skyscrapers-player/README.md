@@ -2,7 +2,7 @@
 
 Embeddable React component for playing [Skyscrapers](https://www.nikoli.co.jp/en/puzzles/skyscrapers/) pencil puzzles, plus a pluggable `SkyscrapersEngine` interface for generation and hint logic.
 
-The package is transport-neutral: it ships the `<Player>` UI, the `SkyscrapersEngine` interface, and a small `convertPuzzleResult` helper for normalising the Rust solver's JSON output — but no engine implementation. Each consumer brings its own engine. In this repo, `skyscrapers-web` ships a `WasmEngine` that runs the Rust solver in-process via WebAssembly, and `skyscrapers-tauri` ships a `TauriEngine` that calls native Rust over IPC. A server-side deployment can implement `SkyscrapersEngine` against an HTTP API the same way.
+The package is transport-neutral: it ships the `<Player>` UI, the `SkyscrapersEngine` interface, and a small `convertPuzzleResult` helper for normalising the Rust solver's JSON output — but no engine implementation. Each consumer brings its own engine. In this repo, `skyscrapers-web` ships a `WasmEngine` that runs the Rust solver in-process via WebAssembly. A server-side deployment can implement `SkyscrapersEngine` against an HTTP API the same way.
 
 ## Status
 
@@ -53,7 +53,7 @@ import { PuzzleApp } from "skyscrapers-player";
 <PuzzleApp engine={engine} />;
 ```
 
-This is what both `skyscrapers-web` and `skyscrapers-tauri` render, so the two stay in sync by construction. Anything platform-specific stays in the host and is wired through optional callbacks — `skyscrapers-web` uses them to keep the current puzzle's parameters in the URL:
+This is what `skyscrapers-web` renders, so any other host that mounts it gets the same app. Anything platform-specific stays in the host and is wired through optional callbacks — `skyscrapers-web` uses them to keep the current puzzle's parameters in the URL:
 
 | Prop                               | Purpose                                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -73,9 +73,9 @@ interface SkyscrapersEngine {
 }
 ```
 
-Implement these three methods against your transport of choice (WebAssembly, Tauri IPC, HTTP) and pass the instance as the `engine` prop. The package also re-exports a transport-neutral `convertPuzzleResult(raw: PuzzleResult): GenerateResult` helper that turns the JSON shape Rust's `generate_puzzle` returns into the player's domain `Puzzle`, so your engine implementation can focus on the transport.
+Implement these three methods against your transport of choice (WebAssembly, native IPC, HTTP) and pass the instance as the `engine` prop. The package also re-exports a transport-neutral `convertPuzzleResult(raw: PuzzleResult): GenerateResult` helper that turns the JSON shape Rust's `generate_puzzle` returns into the player's domain `Puzzle`, so your engine implementation can focus on the transport.
 
-See `skyscrapers-web/src/engine/wasm-engine.ts` and `skyscrapers-tauri/src/engine/tauri-engine.ts` for reference implementations.
+See `skyscrapers-web/src/engine/wasm-engine.ts` for a reference implementation.
 
 ## Styling
 

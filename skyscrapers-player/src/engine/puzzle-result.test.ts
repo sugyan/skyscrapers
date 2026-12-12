@@ -62,8 +62,8 @@ describe("convertPuzzleResult", () => {
   });
 
   it("normalizes undefined to null (serde-wasm-bindgen behavior)", () => {
-    // serde-wasm-bindgen serializes None as undefined, not null. The Tauri
-    // IPC boundary serializes it as null. The converter accepts both.
+    // serde-wasm-bindgen serializes None as undefined, not null. JSON
+    // carries it as null. The converter accepts both.
     const raw = {
       puzzle: {
         board: {
