@@ -124,12 +124,14 @@ export interface HintResult {
 /**
  * Engine backing the Skyscrapers player.
  *
- * Implementations:
- *  - `WasmEngine` (in-process WebAssembly; bundled with this package)
- *  - Any user-defined adapter that proxies to a remote API
+ * This package ships no implementation: each host injects its own, such as
+ * `skyscrapers-web`'s `WasmEngine` (in-process WebAssembly) or an adapter
+ * that proxies to a remote API.
  *
- * All methods are async so a remote-API implementation can plug in without
- * the consuming UI having to know which transport it's using.
+ * `generatePuzzle` and `requestHint` return promises so a remote-API
+ * implementation can plug in without the consuming UI having to know which
+ * transport it's using. `randomSeed` is synchronous: implementations draw the
+ * seed locally (e.g. from Web Crypto) rather than over the transport.
  */
 export interface SkyscrapersEngine {
   generatePuzzle(

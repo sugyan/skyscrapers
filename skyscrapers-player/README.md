@@ -9,7 +9,7 @@ The package is transport-neutral: it ships the `<Player>` UI, the `SkyscrapersEn
 Not published to npm. Two install paths:
 
 - **Inside this monorepo:** `"skyscrapers-player": "file:../skyscrapers-player"` (what `skyscrapers-web` uses).
-- **From other projects:** install the `player-dist` Git branch, which is rebuilt automatically on every push to `main`:
+- **From other projects:** install the `player-dist` Git branch, which is rebuilt automatically whenever a push to `main` changes the player or its build:
 
   ```bash
   npm install github:sugyan/skyscrapers#player-dist
@@ -74,6 +74,8 @@ interface SkyscrapersEngine {
 ```
 
 Implement these three methods against your transport of choice (WebAssembly, native IPC, HTTP) and pass the instance as the `engine` prop. The package also re-exports a transport-neutral `convertPuzzleResult(raw: PuzzleResult): GenerateResult` helper that turns the JSON shape Rust's `generate_puzzle` returns into the player's domain `Puzzle`, so your engine implementation can focus on the transport.
+
+Seeds are `bigint`s, because the Rust generator takes a `u64`. WebAssembly bindings accept a `bigint` as it is, but `JSON.stringify` throws on one, and a JSON number cannot hold a `u64` above `Number.MAX_SAFE_INTEGER` exactly. An engine that sends JSON should therefore send the seed as a decimal string (`seed.toString()`) and parse it into a `u64` on the other end.
 
 See `skyscrapers-web/src/engine/wasm-engine.ts` for a reference implementation.
 
