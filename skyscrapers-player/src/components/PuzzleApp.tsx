@@ -14,8 +14,9 @@ export interface PuzzleRequest {
 
 export interface PuzzleAppProps {
   /**
-   * Engine used for generation and hints. Keep the reference stable across
-   * renders (e.g. `useMemo(() => new WasmEngine(), [])`).
+   * Engine used for generation and hints. This package ships none: pass your
+   * own `SkyscrapersEngine` and keep the reference stable across renders
+   * (e.g. `useMemo(() => new MyEngine(), [])`).
    */
   engine: SkyscrapersEngine;
   /**

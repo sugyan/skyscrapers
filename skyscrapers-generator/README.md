@@ -1,6 +1,6 @@
 # skyscrapers-generator
 
-Generates Skyscrapers puzzles with a guaranteed unique solution. Also exposes WebAssembly bindings consumed by [skyscrapers-player](https://github.com/sugyan/skyscrapers/tree/main/skyscrapers-player) and [skyscrapers-web](https://github.com/sugyan/skyscrapers/tree/main/skyscrapers-web).
+Generates Skyscrapers puzzles with a guaranteed unique solution. Also exposes WebAssembly bindings: [skyscrapers-web](https://github.com/sugyan/skyscrapers/tree/main/skyscrapers-web) wraps them in a `WasmEngine` and passes it to [skyscrapers-player](https://github.com/sugyan/skyscrapers/tree/main/skyscrapers-player).
 
 ## Pipeline
 
@@ -39,4 +39,4 @@ The crate is built as both `rlib` and `cdylib`. On `wasm32` targets it pulls in 
 wasm-pack build --target web skyscrapers-generator
 ```
 
-This produces `skyscrapers-generator/pkg/`, which `skyscrapers-player`'s `WasmEngine` imports via a `file:` reference.
+This produces `skyscrapers-generator/pkg/`. `skyscrapers-web` depends on it through a `file:` reference, and its `WasmEngine` imports the bindings from there.
