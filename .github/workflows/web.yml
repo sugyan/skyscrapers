@@ -9,6 +9,7 @@ on:
       - "skyscrapers-generator/**"
       - "skyscrapers-core/**"
       - "skyscrapers-solver/**"
+      - ".github/workflows/web.yml"
       # Only the WASM build compiles the crates' `serde` features and the
       # wasm-bindgen glue (rust.yml builds natively), so dependency changes
       # have to run it too.
@@ -22,6 +23,7 @@ on:
       - "skyscrapers-generator/**"
       - "skyscrapers-core/**"
       - "skyscrapers-solver/**"
+      - ".github/workflows/web.yml"
       - "Cargo.toml"
       - "Cargo.lock"
 

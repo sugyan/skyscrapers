@@ -16,8 +16,9 @@ export { HowToPlayModal } from "./components/HowToPlayModal";
 // `SkyscrapersEngine` interface and the JSON shape Rust returns from
 // `generate_puzzle`, but does NOT ship an engine implementation. Each
 // consumer (the web demo, a remote-API client, ...) owns its own
-// engine — e.g. `skyscrapers-web/src/engine/wasm-engine.ts` calls into
-// the `skyscrapers-generator` WebAssembly bindings.
+// engine — e.g. the web demo's `WasmEngine` calls into the
+// `skyscrapers-generator` WebAssembly bindings:
+// https://github.com/sugyan/skyscrapers/blob/main/skyscrapers-web/src/engine/wasm-engine.ts
 export type {
   SkyscrapersEngine,
   GenerateResult,
