@@ -44,6 +44,7 @@ export type {
   Puzzle,
   BoardCell,
   ClueValue,
+  GameAction,
   HistorySnapshot,
   InputMode,
 } from "./state/types";

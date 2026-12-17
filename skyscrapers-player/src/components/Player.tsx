@@ -52,6 +52,22 @@ export interface PlayerProps {
    * Called again if the player undoes a value and completes the board again.
    */
   onComplete?: () => void;
+  /**
+   * Called with every action that reaches the board's reducer, just before
+   * the reducer applies it: the player's input, Undo, Reset and Check, and
+   * the actions the player dispatches by itself, such as the memo marks Hint
+   * fills in and the check Hint runs when an entry is wrong. Actions that
+   * leave the state as it was are reported too. Feeding the reported actions,
+   * in order, through the reducer from the puzzle's initial state rebuilds
+   * the game after each of them, so a host can record a play and replay it.
+   * The host adds its own timestamps.
+   */
+  onAction?: (action: GameAction) => void;
+  /**
+   * Called each time the player asks for a hint, before the engine answers,
+   * whether or not a hint comes back.
+   */
+  onHintRequest?: () => void;
 }
 
 /**
@@ -129,12 +145,28 @@ function PuzzleSession({
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
+  onAction,
+  onHintRequest,
 }: PlayerProps) {
-  const [state, rawDispatch] = useReducer(
+  const [state, reducerDispatch] = useReducer(
     gameReducer,
     { puzzle, solution },
     ({ puzzle, solution }) => createInitialState(puzzle, solution),
   );
+
+  // Every action goes through here, so the host hears of each one, including
+  // those the player dispatches by itself. The latest callbacks are read
+  // through refs, as onComplete is below.
+  const onActionRef = useRef(onAction);
+  const onHintRequestRef = useRef(onHintRequest);
+  useEffect(() => {
+    onActionRef.current = onAction;
+    onHintRequestRef.current = onHintRequest;
+  }, [onAction, onHintRequest]);
+  const rawDispatch = useCallback((action: GameAction) => {
+    onActionRef.current?.(action);
+    reducerDispatch(action);
+  }, []);
 
   const [hint, setHint] = useState<HintResult | null>(null);
   const [hintError, setHintError] = useState<string | null>(null);
@@ -217,6 +249,7 @@ function PuzzleSession({
   );
 
   const handleHint = useCallback(async () => {
+    onHintRequestRef.current?.();
     // Each click asks afresh: an answer still due for an earlier click is
     // dropped when it arrives.
     const request = ++hintRequestRef.current;
@@ -304,7 +337,15 @@ function PuzzleSession({
     if (result !== null && !selectionChangedRef.current) {
       rawDispatch({ type: "DESELECT" });
     }
-  }, [engine, puzzle, solution, state.board, hintPending, pendingHint]);
+  }, [
+    engine,
+    puzzle,
+    solution,
+    state.board,
+    hintPending,
+    pendingHint,
+    rawDispatch,
+  ]);
 
   const handleApplyHint = useCallback(() => {
     if (!hint) return;

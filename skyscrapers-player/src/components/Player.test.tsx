@@ -3,7 +3,8 @@ import { Activity, StrictMode, act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { HintResult, SkyscrapersEngine } from "../engine/types";
-import type { Puzzle } from "../state/types";
+import { createInitialState, gameReducer } from "../state/reducer";
+import type { GameAction, Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player } from "./Player";
 
@@ -304,6 +305,129 @@ describe("onComplete", () => {
     rerender(view("visible"));
     expect(completed()).toBe(true);
     expect(calls).toBe(1);
+  });
+});
+
+describe("onAction and onHintRequest", () => {
+  // Renders puzzle A and collects what the player reports, in order.
+  function setup(hintEngine: SkyscrapersEngine = engine) {
+    const reported: (GameAction | "hint")[] = [];
+    render(
+      <StrictMode>
+        <Player
+          puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+          solution={SOLUTION_A}
+          engine={hintEngine}
+          onAction={(action) => reported.push(action)}
+          onHintRequest={() => reported.push("hint")}
+        />
+      </StrictMode>,
+    );
+    return reported;
+  }
+
+  it("reports each action once, in order", () => {
+    const reported = setup();
+    enter(1, 1, 3);
+    press("z", { ctrlKey: true });
+    press("Escape");
+    expect(reported).toEqual([
+      { type: "SELECT_CELL", row: 1, col: 1 },
+      { type: "SET_VALUE", value: 3 },
+      { type: "UNDO" },
+      { type: "DESELECT" },
+    ]);
+  });
+
+  it("reports actions that change nothing", () => {
+    const reported = setup();
+    // The top-left cell is given, so a digit there leaves it alone.
+    enter(0, 0, 2);
+    expect(values()[0]).toBe("1");
+    expect(reported).toEqual([
+      { type: "SELECT_CELL", row: 0, col: 0 },
+      { type: "SET_VALUE", value: 2 },
+    ]);
+  });
+
+  it("reports what Hint does by itself, and each request", async () => {
+    const hints = deferredEngine();
+    const reported = setup(hints.engine);
+    click("Hint");
+    expect(reported).toEqual(["hint", { type: "FILL_ALL_CANDIDATES" }]);
+    await hints.resolve(placeHint(1, 1));
+    // Answering lets go of nothing here: no cell was selected.
+    click("Apply");
+    expect(reported.at(-1)).toMatchObject({ type: "APPLY_HINT" });
+
+    // A wrong entry makes Hint check the board instead of asking.
+    reported.length = 0;
+    enter(2, 2, 1);
+    click("Hint");
+    expect(reported).toEqual([
+      { type: "SELECT_CELL", row: 2, col: 2 },
+      { type: "SET_VALUE", value: 1 },
+      "hint",
+      { type: "CHECK" },
+    ]);
+    expect(hints.requests).toHaveLength(1);
+  });
+
+  it("rebuilds the game when the actions are replayed", async () => {
+    const hints = deferredEngine();
+    const reported = setup(hints.engine);
+    const actions = () =>
+      reported.filter((entry): entry is GameAction => entry !== "hint");
+    enter(0, 1, 2);
+    enter(0, 2, 1);
+    press("Backspace");
+    click("Hint");
+    await hints.resolve(placeHint(1, 1));
+    click("Apply");
+    press("z", { ctrlKey: true });
+    press("z", { ctrlKey: true });
+    enter(2, 2, 2);
+
+    const replayed = actions().reduce(
+      gameReducer,
+      createInitialState(puzzleOf(SOLUTION_A, CLUES_A), SOLUTION_A),
+    );
+    const shown = values();
+    replayed.board.forEach((row, r) =>
+      row.forEach((cell, c) => {
+        // A cell shows its value, or else its memo marks.
+        const text =
+          cell.value !== null
+            ? String(cell.value)
+            : [...cell.candidates].sort().join("");
+        expect(shown[r * 3 + c]).toBe(text);
+      }),
+    );
+  });
+
+  it("calls the latest functions it was given", () => {
+    const calls: string[] = [];
+    const puzzle = puzzleOf(SOLUTION_A, CLUES_A);
+    const view = (name: string) => (
+      <Player
+        puzzle={puzzle}
+        solution={SOLUTION_A}
+        engine={engine}
+        onAction={(action) => calls.push(`${name} ${action.type}`)}
+        onHintRequest={() => calls.push(`${name} hint`)}
+      />
+    );
+    render(view("first"));
+    act(() => cells()[1].click());
+    rerender(view("second"));
+    press("2");
+    click("Hint");
+    expect(calls).toEqual([
+      "first SELECT_CELL",
+      "second SET_VALUE",
+      "second hint",
+      "second FILL_ALL_CANDIDATES",
+    ]);
   });
 });
 

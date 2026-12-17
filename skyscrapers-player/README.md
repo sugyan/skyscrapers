@@ -37,11 +37,13 @@ Passing a different puzzle starts it from scratch: the board, undo history and c
 
 Optional callbacks:
 
-| Prop                | Purpose                                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onShowHowToPlay()` | Shows a "?" button in the header that calls it.                                                                                                |
-| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it.                                                                                         |
-| `onComplete()`      | Fired when every cell matches the solution, when "Completed!" appears. Fired again if the player undoes a value and completes the board again. |
+| Prop                | Purpose                                                                                                                                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onShowHowToPlay()` | Shows a "?" button in the header that calls it.                                                                                                                                                                                                                                          |
+| `onNewPuzzle()`     | Shows a "New puzzle" link in the header that calls it.                                                                                                                                                                                                                                   |
+| `onComplete()`      | Fired when every cell matches the solution, when "Completed!" appears. Fired again if the player undoes a value and completes the board again.                                                                                                                                           |
+| `onAction(action)`  | Fired with every `GameAction` just before the reducer applies it, including those the player dispatches by itself: the memo marks Hint fills in, and the check it runs when an entry is wrong. Replaying the actions through the reducer rebuilds the game, so a host can record a play. |
+| `onHintRequest()`   | Fired each time the player asks for a hint, before the engine answers.                                                                                                                                                                                                                   |
 
 ### `PuzzleApp` — the whole app, not just the board
 
