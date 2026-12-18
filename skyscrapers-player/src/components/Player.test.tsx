@@ -1,9 +1,17 @@
 // @vitest-environment happy-dom
-import { Activity, StrictMode, act, useState, type ReactNode } from "react";
+import {
+  Activity,
+  StrictMode,
+  act,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { HintResult, SkyscrapersEngine } from "../engine/types";
-import { createInitialState, gameReducer } from "../state/reducer";
+// From the package's entry, as a host replays a play.
+import { createInitialState, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player } from "./Player";
@@ -428,6 +436,168 @@ describe("onAction and onHintRequest", () => {
       "second hint",
       "second FILL_ALL_CANDIDATES",
     ]);
+  });
+
+  it("reports nothing for a hint answered after the puzzle changed", async () => {
+    const hints = deferredEngine();
+    const reported: GameAction[] = [];
+    // A host that records into one log and passes the next puzzle to the
+    // same <Player>.
+    const view = (solution: number[][], clues: Puzzle["clues"]) => (
+      <Player
+        puzzle={puzzleOf(solution, clues)}
+        solution={solution}
+        engine={hints.engine}
+        onAction={(action) => reported.push(action)}
+      />
+    );
+    render(view(SOLUTION_A, CLUES_A));
+    act(() => cells()[2].click());
+    click("Hint");
+    rerender(view(SOLUTION_B, CLUES_B));
+    reported.length = 0;
+    act(() => cells()[4].click());
+    // Puzzle A's answer arrives while puzzle B is played.
+    await hints.resolve(placeHint(1, 1));
+    press("1");
+    expect(reported).toEqual([
+      { type: "SELECT_CELL", row: 1, col: 1 },
+      { type: "SET_VALUE", value: 1 },
+    ]);
+    expect(values()[4]).toBe("1");
+  });
+
+  it("reports nothing for a hint answered after the player is gone", async () => {
+    const hints = deferredEngine();
+    const reported = setup(hints.engine);
+    click("Hint");
+    rerender(null);
+    reported.length = 0;
+    await hints.resolve(placeHint(1, 1));
+    expect(reported).toEqual([]);
+  });
+
+  it("drops a hint answered while an <Activity> hides the player", async () => {
+    const hints = deferredEngine();
+    const reported: GameAction[] = [];
+    const puzzle = puzzleOf(SOLUTION_A, CLUES_A);
+    const view = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Player
+          puzzle={puzzle}
+          solution={SOLUTION_A}
+          engine={hints.engine}
+          onAction={(action) => reported.push(action)}
+        />
+      </Activity>
+    );
+    render(view("visible"));
+    act(() => cells()[2].click());
+    click("Hint");
+    rerender(view("hidden"));
+    reported.length = 0;
+    await hints.resolve(placeHint(1, 1));
+    rerender(view("visible"));
+    expect(reported).toEqual([]);
+    expect(container.textContent).not.toContain("Place 3 at R2C2");
+    expect(selected()).toEqual([2]);
+    // Hint doesn't look busy, so it can be asked again.
+    expect(findButton("Hint")?.getAttribute("aria-busy")).not.toBe("true");
+  });
+
+  it("reports no key the shortcuts hear while the next puzzle mounts", () => {
+    const reported: string[] = [];
+    // Presses → in the commit that swaps the puzzle. The old session's window
+    // listener is removed only after that commit, by a passive effect's
+    // cleanup, so it still hears the key.
+    function ArrowDuringCommit({ active }: { active: boolean }) {
+      useLayoutEffect(() => {
+        if (active) {
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight" }),
+          );
+        }
+      }, [active]);
+      return null;
+    }
+    const view = (
+      name: string,
+      solution: number[][],
+      clues: Puzzle["clues"],
+    ) => (
+      <>
+        <Player
+          puzzle={puzzleOf(solution, clues)}
+          solution={solution}
+          engine={engine}
+          onAction={(action) => reported.push(`${name} ${action.type}`)}
+        />
+        <ArrowDuringCommit active={name === "B"} />
+      </>
+    );
+    render(view("A", SOLUTION_A, CLUES_A));
+    act(() => cells()[4].click());
+    rerender(view("B", SOLUTION_B, CLUES_B));
+    expect(reported).toEqual(["A SELECT_CELL"]);
+  });
+
+  it("keeps the game going when the host's callbacks throw", () => {
+    const errors: unknown[] = [];
+    vi.stubGlobal("reportError", (error: unknown) => errors.push(error));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const hints = deferredEngine();
+    // Say, a host that saves each action and has run out of storage.
+    const fail = () => {
+      throw new Error("storage is full");
+    };
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hints.engine}
+        onAction={fail}
+        onHintRequest={fail}
+      />,
+    );
+    enter(1, 1, 3);
+    expect(values()[4]).toBe("3");
+    click("Hint");
+    expect(hints.requests).toHaveLength(1);
+    // The memo marks Hint filled in.
+    expect(values()[1]).toBe("2");
+    // SELECT_CELL, SET_VALUE, the hint request and FILL_ALL_CANDIDATES.
+    expect(errors).toHaveLength(4);
+  });
+
+  it("applies an action before those its report sets off", () => {
+    const reported: GameAction[] = [];
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+        onAction={(action) => {
+          reported.push(action);
+          // A host that lets go of the cell once it holds a value.
+          if (action.type === "SET_VALUE") {
+            window.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "Escape" }),
+            );
+          }
+        }}
+      />,
+    );
+    enter(1, 1, 3);
+    expect(values()[4]).toBe("3");
+    expect(selected()).toEqual([]);
+    const replayed = reported.reduce(
+      gameReducer,
+      createInitialState(puzzleOf(SOLUTION_A, CLUES_A), SOLUTION_A),
+    );
+    expect(replayed.board[1][1].value).toBe(3);
+    expect(replayed.selectedCell).toBeNull();
   });
 });
 

@@ -58,14 +58,21 @@ export interface PlayerProps {
    * the actions the player dispatches by itself, such as the memo marks Hint
    * fills in and the check Hint runs when an entry is wrong. Actions that
    * leave the state as it was are reported too. Feeding the reported actions,
-   * in order, through the reducer from the puzzle's initial state rebuilds
-   * the game after each of them, so a host can record a play and replay it.
-   * The host adds its own timestamps.
+   * in order, through `gameReducer` from `createInitialState(puzzle,
+   * solution)`, both exported by this package, rebuilds the game after each
+   * of them, so a host can record a play and replay it. The host adds its own
+   * timestamps.
+   *
+   * Nothing is reported once the player is unmounted or hidden by an
+   * `<Activity>`: a hint that arrives after that is dropped. An error the
+   * callback throws is reported with `reportError` (logged where there is
+   * none), and the game carries on.
    */
   onAction?: (action: GameAction) => void;
   /**
    * Called each time the player asks for a hint, before the engine answers,
-   * whether or not a hint comes back.
+   * whether or not a hint comes back. An error it throws is reported as for
+   * `onAction`, and the hint is still asked for.
    */
   onHintRequest?: () => void;
 }
@@ -137,6 +144,23 @@ function containsAcrossShadowRoots(ancestor: Node, node: Node | null): boolean {
   return false;
 }
 
+/**
+ * Calls one of the host's callbacks. An error it throws is reported, as an
+ * uncaught one would be, instead of being thrown into the player, where it
+ * would leave the input or the hint request that called it half done.
+ */
+function callHost<A extends unknown[]>(
+  callback: ((...args: A) => void) | undefined,
+  ...args: A
+): void {
+  try {
+    callback?.(...args);
+  } catch (error) {
+    if (typeof reportError === "function") reportError(error);
+    else console.error(error);
+  }
+}
+
 function PuzzleSession({
   puzzle,
   solution,
@@ -154,6 +178,20 @@ function PuzzleSession({
     ({ puzzle, solution }) => createInitialState(puzzle, solution),
   );
 
+  // Whether this session is on screen. Once it is unmounted (a different
+  // puzzle remounts it) or an <Activity> hides it, it takes no more actions:
+  // an engine's late answer, or a key its window listener hears before React
+  // removes that listener, would reach no reducer the player shows, yet the
+  // host would record it. A layout effect's cleanup runs in the commit that
+  // removes the session, before the passive cleanups that remove the listener.
+  const liveRef = useRef(false);
+  useLayoutEffect(() => {
+    liveRef.current = true;
+    return () => {
+      liveRef.current = false;
+    };
+  }, []);
+
   // Every action goes through here, so the host hears of each one, including
   // those the player dispatches by itself. The latest callbacks are read
   // through refs, as onComplete is below.
@@ -164,8 +202,13 @@ function PuzzleSession({
     onHintRequestRef.current = onHintRequest;
   }, [onAction, onHintRequest]);
   const rawDispatch = useCallback((action: GameAction) => {
-    onActionRef.current?.(action);
+    if (!liveRef.current) return;
+    // Queued before the host hears of it. The reducer applies it at the next
+    // render all the same, and an action the host's callback sets off (by
+    // pressing a key, say) is then applied after this one, in the order the
+    // host heard of them.
     reducerDispatch(action);
+    callHost(onActionRef.current, action);
   }, []);
 
   const [hint, setHint] = useState<HintResult | null>(null);
@@ -249,7 +292,7 @@ function PuzzleSession({
   );
 
   const handleHint = useCallback(async () => {
-    onHintRequestRef.current?.();
+    callHost(onHintRequestRef.current);
     // Each click asks afresh: an answer still due for an earlier click is
     // dropped when it arrives.
     const request = ++hintRequestRef.current;
@@ -317,6 +360,10 @@ function PuzzleSession({
     }
     // A newer click asked again, and its answer is the one to show.
     if (hintRequestRef.current !== request) return;
+    // The session was unmounted, or an <Activity> hid it, while the engine
+    // worked: drop the answer, as no one saw it arrive. Hint has stopped
+    // looking busy (see `finally`), so it can be asked again.
+    if (!liveRef.current) return;
     // The engine may answer late (IPC, a remote API). If the board
     // changed meanwhile, the result is about a board that's gone, and its
     // Apply would overwrite the user's newer entries: drop it, leaving the

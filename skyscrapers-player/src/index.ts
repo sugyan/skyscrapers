@@ -45,9 +45,15 @@ export type {
   BoardCell,
   ClueValue,
   GameAction,
+  GameState,
   HistorySnapshot,
   InputMode,
 } from "./state/types";
+
+// The game's reducer, for replaying a play that `<Player>` reported through
+// `onAction`: reducing its actions, in order, from
+// `createInitialState(puzzle, solution)` rebuilds the game.
+export { createInitialState, gameReducer } from "./state/reducer";
 
 // Puzzle text encoding (round-trip with the CLI's compact format).
 export { decodePuzzle, encodePuzzle } from "./utils/encoding";
