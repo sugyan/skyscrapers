@@ -47,18 +47,16 @@ export interface PlayerProps {
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
   /**
-   * Whether the player may check the board against the solution. When false,
-   * there is no Check button, and Hint doesn't mark wrong entries either: it
-   * only says that some entry is wrong, without a `CHECK` action. Defaults to
-   * true. A host that ranks plays can turn it off where a check would not be
-   * fair.
+   * The help the player may ask for, which uses the solution: `"hint"`, the
+   * default, shows Check and Hint, `"check"` only Check, and `"none"`
+   * neither. Hint checks the entries before it gives a step, and marks the
+   * wrong ones, so there is no Hint without Check. A host that ranks plays
+   * can leave them out where help would not be fair.
+   *
+   * Leaving Hint out during a play hides the hint on screen, and drops an
+   * answer the engine gives after that.
    */
-  allowCheck?: boolean;
-  /**
-   * Whether the player may ask for hints. When false, there is no Hint button.
-   * Defaults to true.
-   */
-  allowHint?: boolean;
+  assist?: "none" | "check" | "hint";
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
   /**
@@ -70,8 +68,7 @@ export interface PlayerProps {
    * Called with every action that reaches the board's reducer, just before
    * the reducer applies it: the player's input, Undo, Reset and Check, and
    * the actions the player dispatches by itself, such as the memo marks Hint
-   * fills in and the check Hint runs when an entry is wrong (only while
-   * `allowCheck` is on). Actions that
+   * fills in and the check Hint runs when an entry is wrong. Actions that
    * leave the state as it was are reported too. Feeding the reported actions,
    * in order, through `gameReducer` from `createInitialState(puzzle,
    * solution)`, both exported by this package, rebuilds the game after each
@@ -181,8 +178,7 @@ function PuzzleSession({
   solution,
   engine,
   difficulty,
-  allowCheck = true,
-  allowHint = true,
+  assist = "hint",
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
@@ -235,6 +231,11 @@ function PuzzleSession({
     callHost(onActionRef.current, action);
   }, []);
 
+  // The help the host lets the player ask for. Hint checks the entries before
+  // it gives a step, so it never comes without Check.
+  const allowCheck = assist !== "none";
+  const allowHint = assist === "hint";
+
   const [hint, setHint] = useState<HintResult | null>(null);
   const [hintError, setHintError] = useState<string | null>(null);
   const [hintAutoFilledMemo, setHintAutoFilledMemo] = useState(false);
@@ -257,6 +258,12 @@ function PuzzleSession({
   }, [state.board]);
   // Whether a cell was selected or deselected since the latest hint request.
   const selectionChangedRef = useRef(false);
+  // Whether the player may ask for hints now, for an answer that arrives
+  // after the host left Hint out.
+  const allowHintRef = useRef(allowHint);
+  useLayoutEffect(() => {
+    allowHintRef.current = allowHint;
+  }, [allowHint]);
 
   // Hint looks busy while the engine works on the board on screen. Once the
   // board changes, the answer on its way will be dropped, so there is nothing
@@ -336,15 +343,9 @@ function PuzzleSession({
     }
     if (errors.size > 0) {
       setPendingHint(null);
-      // Marking the wrong entries is a check, so Hint does it only while the
-      // player may check. Otherwise it says no more than that one is wrong.
-      if (allowCheck) rawDispatch({ type: "CHECK" });
+      rawDispatch({ type: "CHECK" });
       setHint(null);
-      setHintError(
-        allowCheck
-          ? "Fix incorrect entries first."
-          : "Some entries are wrong. Fix them before asking for a hint.",
-      );
+      setHintError("Fix incorrect entries first.");
       setHintAutoFilledMemo(false);
       return;
     }
@@ -395,6 +396,9 @@ function PuzzleSession({
     // worked: drop the answer, as no one saw it arrive. Hint has stopped
     // looking busy (see `finally`), so it can be asked again.
     if (!liveRef.current) return;
+    // The host left Hint out while the engine worked: drop the answer too.
+    // Hidden, it would still deselect the cell, for a hint no one sees.
+    if (!allowHintRef.current) return;
     // The engine may answer late (IPC, a remote API). If the board
     // changed meanwhile, the result is about a board that's gone, and its
     // Apply would overwrite the user's newer entries: drop it, leaving the
@@ -419,7 +423,6 @@ function PuzzleSession({
     engine,
     puzzle,
     solution,
-    allowCheck,
     state.board,
     hintPending,
     pendingHint,
@@ -571,7 +574,7 @@ function PuzzleSession({
       : null;
 
   // A hint, or why there is none, shows only while hints are allowed: a host
-  // that turns them off mid-play hides the one on screen.
+  // that leaves Hint out mid-play hides the one on screen.
   const shownHint = allowHint ? hint : null;
   const shownHintError = allowHint ? hintError : null;
 

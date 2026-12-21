@@ -139,7 +139,8 @@ function AssistButton({
  * and Check and Hint on the right, which tell the player something about the
  * solution. A host may count those against a play (`onAction` reports each
  * check, `onHintRequest` each hint), so they look different from the rest and
- * show how many times they were used. A host can leave either out.
+ * show how many times they were used. A host can leave out Hint, or both
+ * (`assist` on `<Player>`).
  *
  * Nothing here knows Skyscrapers. The tools that belong to its number entry,
  * Fill memo and Highlight, sit with the number pad instead (see

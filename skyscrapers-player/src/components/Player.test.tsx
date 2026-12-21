@@ -14,7 +14,7 @@ import type { HintResult, SkyscrapersEngine } from "../engine/types";
 import { createInitialState, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
-import { Player } from "./Player";
+import { Player, type PlayerProps } from "./Player";
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -170,13 +170,6 @@ function click(label: string) {
   const button = findButton(label);
   if (!button) throw new Error(`no "${label}" button`);
   act(() => button.click());
-}
-
-// What a screen reader hears about the count beside Check or Hint, from the
-// button's description: null while it has none.
-function used(label: string): string | null {
-  const id = findButton(label)?.getAttribute("aria-describedby");
-  return id ? (document.getElementById(id)?.textContent ?? null) : null;
 }
 
 // Indices into cells() of the selected cells.
@@ -954,6 +947,13 @@ describe("a hint that arrives late", () => {
 });
 
 describe("the Check and Hint counts", () => {
+  // What a screen reader hears about the count beside a button, from the
+  // button's description: null while it has none.
+  function used(label: string): string | null {
+    const id = findButton(label)?.getAttribute("aria-describedby");
+    return id ? (document.getElementById(id)?.textContent ?? null) : null;
+  }
+
   function confirmReset() {
     act(() => button("Reset").click());
     const dialog = container.querySelector("dialog[open]");
@@ -1066,69 +1066,67 @@ describe("the Highlight picker", () => {
   });
 });
 
-describe("allowCheck and allowHint", () => {
+describe("assist", () => {
   function setup(
-    props: { allowCheck?: boolean; allowHint?: boolean },
+    assist: PlayerProps["assist"],
     hintEngine: SkyscrapersEngine = engine,
   ) {
     const reported: (GameAction | "hint")[] = [];
-    const view = (next: typeof props) => (
+    const view = (level: PlayerProps["assist"]) => (
       <Player
         puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
         solution={SOLUTION_A}
         engine={hintEngine}
+        assist={level}
         onAction={(action) => reported.push(action)}
         onHintRequest={() => reported.push("hint")}
-        {...next}
       />
     );
-    render(view(props));
-    return { reported, rerender: (next: typeof props) => rerender(view(next)) };
+    render(view(assist));
+    return {
+      reported,
+      rerender: (level: PlayerProps["assist"]) => rerender(view(level)),
+    };
   }
 
-  // Whether any cell is drawn as wrong.
-  function marked(): boolean {
-    return container.querySelector(".bg-error-bg, .bg-red-200") !== null;
-  }
-
-  it("without Check, leave out its button, and Hint only says an entry is wrong", () => {
-    const hints = deferredEngine();
-    const { reported } = setup({ allowCheck: false }, hints.engine);
-    expect(findButton("Check")).toBeUndefined();
-
-    enter(2, 2, 1);
-    click("Hint");
-    expect(container.textContent).toContain(
-      "Some entries are wrong. Fix them before asking for a hint.",
-    );
-    expect(marked()).toBe(false);
-    expect(reported).not.toContainEqual({ type: "CHECK" });
-    expect(hints.requests).toHaveLength(0);
-    expect(used("Hint")).toBe("Used 1 time");
-  });
-
-  it("without Hint, leave out its button", () => {
-    setup({ allowHint: false });
-    expect(findButton("Hint")).toBeUndefined();
+  it('"check" leaves out Hint', () => {
+    setup("check");
     expect(findButton("Check")).toBeDefined();
+    expect(findButton("Hint")).toBeUndefined();
   });
 
-  it("without either, leave Undo and Reset", () => {
-    setup({ allowCheck: false, allowHint: false });
+  it('"none" leaves out Check and Hint, and keeps Undo and Reset', () => {
+    setup("none");
     expect(findButton("Check")).toBeUndefined();
     expect(findButton("Hint")).toBeUndefined();
     expect(findButton("Undo")).toBeDefined();
     expect(findButton("Reset")).toBeDefined();
   });
 
-  it("hide the hint on screen when hints are turned off", async () => {
+  it("hides the hint on screen when it leaves Hint out", async () => {
     const hints = deferredEngine();
-    const { rerender } = setup({}, hints.engine);
+    const { rerender } = setup("hint", hints.engine);
     click("Hint");
     await hints.resolve(placeHint(1, 1));
     expect(findButton("Apply")).toBeDefined();
-    rerender({ allowHint: false });
+    rerender("check");
     expect(findButton("Apply")).toBeUndefined();
     expect(container.textContent).not.toContain("Place 3 at R2C2");
+  });
+
+  it("drops a hint that arrives after it leaves Hint out", async () => {
+    const hints = deferredEngine();
+    const { reported, rerender } = setup("hint", hints.engine);
+    act(() => cells()[4].click());
+    click("Hint");
+    rerender("none");
+    reported.length = 0;
+    await hints.resolve(placeHint(1, 1));
+    // Hidden, the hint would still have deselected the cell.
+    expect(selected()).toEqual([4]);
+    expect(reported).toEqual([]);
+    // And it doesn't come back with Hint.
+    rerender("hint");
+    expect(findButton("Apply")).toBeUndefined();
   });
 });
