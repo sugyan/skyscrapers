@@ -14,7 +14,7 @@ import type { HintResult, SkyscrapersEngine } from "../engine/types";
 import { createInitialState, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
 import { HowToPlayModal } from "./HowToPlayModal";
-import { Player } from "./Player";
+import { Player, type PlayerProps } from "./Player";
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -1063,5 +1063,70 @@ describe("the Highlight picker", () => {
     act(() => check.click());
     expect(reported).toEqual([{ type: "CHECK" }]);
     expect(panel()).toBeNull();
+  });
+});
+
+describe("assist", () => {
+  function setup(
+    assist: PlayerProps["assist"],
+    hintEngine: SkyscrapersEngine = engine,
+  ) {
+    const reported: (GameAction | "hint")[] = [];
+    const view = (level: PlayerProps["assist"]) => (
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hintEngine}
+        assist={level}
+        onAction={(action) => reported.push(action)}
+        onHintRequest={() => reported.push("hint")}
+      />
+    );
+    render(view(assist));
+    return {
+      reported,
+      rerender: (level: PlayerProps["assist"]) => rerender(view(level)),
+    };
+  }
+
+  it('"check" leaves out Hint', () => {
+    setup("check");
+    expect(findButton("Check")).toBeDefined();
+    expect(findButton("Hint")).toBeUndefined();
+  });
+
+  it('"none" leaves out Check and Hint, and keeps Undo and Reset', () => {
+    setup("none");
+    expect(findButton("Check")).toBeUndefined();
+    expect(findButton("Hint")).toBeUndefined();
+    expect(findButton("Undo")).toBeDefined();
+    expect(findButton("Reset")).toBeDefined();
+  });
+
+  it("hides the hint on screen when it leaves Hint out", async () => {
+    const hints = deferredEngine();
+    const { rerender } = setup("hint", hints.engine);
+    click("Hint");
+    await hints.resolve(placeHint(1, 1));
+    expect(findButton("Apply")).toBeDefined();
+    rerender("check");
+    expect(findButton("Apply")).toBeUndefined();
+    expect(container.textContent).not.toContain("Place 3 at R2C2");
+  });
+
+  it("drops a hint that arrives after it leaves Hint out", async () => {
+    const hints = deferredEngine();
+    const { reported, rerender } = setup("hint", hints.engine);
+    act(() => cells()[4].click());
+    click("Hint");
+    rerender("none");
+    reported.length = 0;
+    await hints.resolve(placeHint(1, 1));
+    // Hidden, the hint would still have deselected the cell.
+    expect(selected()).toEqual([4]);
+    expect(reported).toEqual([]);
+    // And it doesn't come back with Hint.
+    rerender("hint");
+    expect(findButton("Apply")).toBeUndefined();
   });
 });

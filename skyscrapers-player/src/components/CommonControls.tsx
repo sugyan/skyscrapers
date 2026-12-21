@@ -12,6 +12,10 @@ interface CommonControlsProps {
    * dropped.
    */
   hintPending: boolean;
+  /** Whether to show Check. */
+  allowCheck: boolean;
+  /** Whether to show Hint. */
+  allowHint: boolean;
   /** Checks in this play: presses of Check, and the checks Hint runs. */
   checksUsed: number;
   /** Presses of Hint in this play, whether or not a hint came back. */
@@ -135,7 +139,8 @@ function AssistButton({
  * and Check and Hint on the right, which tell the player something about the
  * solution. A host may count those against a play (`onAction` reports each
  * check, `onHintRequest` each hint), so they look different from the rest and
- * show how many times they were used.
+ * show how many times they were used. A host can leave out Hint, or both
+ * (`assist` on `<Player>`).
  *
  * Nothing here knows Skyscrapers. The tools that belong to its number entry,
  * Fill memo and Highlight, sit with the number pad instead (see
@@ -149,6 +154,8 @@ export function CommonControls({
   onCheck,
   onHint,
   hintPending,
+  allowCheck,
+  allowHint,
   checksUsed,
   hintsUsed,
 }: CommonControlsProps) {
@@ -169,21 +176,27 @@ export function CommonControls({
           Reset
         </button>
       </div>
-      <div className="flex gap-2">
-        <AssistButton
-          label="Check"
-          icon={<CheckIcon />}
-          used={checksUsed}
-          onClick={onCheck}
-        />
-        <AssistButton
-          label="Hint"
-          icon={<HintIcon />}
-          used={hintsUsed}
-          onClick={onHint}
-          busy={hintPending}
-        />
-      </div>
+      {(allowCheck || allowHint) && (
+        <div className="flex gap-2">
+          {allowCheck && (
+            <AssistButton
+              label="Check"
+              icon={<CheckIcon />}
+              used={checksUsed}
+              onClick={onCheck}
+            />
+          )}
+          {allowHint && (
+            <AssistButton
+              label="Hint"
+              icon={<HintIcon />}
+              used={hintsUsed}
+              onClick={onHint}
+              busy={hintPending}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

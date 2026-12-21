@@ -46,6 +46,17 @@ export interface PlayerProps {
   solution: number[][];
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
+  /**
+   * The help the player may ask for, which uses the solution: `"hint"`, the
+   * default, shows Check and Hint, `"check"` only Check, and `"none"`
+   * neither. Hint checks the entries before it gives a step, and marks the
+   * wrong ones, so there is no Hint without Check. A host that ranks plays
+   * can leave them out where help would not be fair.
+   *
+   * Leaving Hint out during a play hides the hint on screen, and drops an
+   * answer the engine gives after that.
+   */
+  assist?: "none" | "check" | "hint";
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
   /**
@@ -167,6 +178,7 @@ function PuzzleSession({
   solution,
   engine,
   difficulty,
+  assist = "hint",
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
@@ -219,6 +231,11 @@ function PuzzleSession({
     callHost(onActionRef.current, action);
   }, []);
 
+  // The help the host lets the player ask for. Hint checks the entries before
+  // it gives a step, so it never comes without Check.
+  const allowCheck = assist !== "none";
+  const allowHint = assist === "hint";
+
   const [hint, setHint] = useState<HintResult | null>(null);
   const [hintError, setHintError] = useState<string | null>(null);
   const [hintAutoFilledMemo, setHintAutoFilledMemo] = useState(false);
@@ -241,6 +258,12 @@ function PuzzleSession({
   }, [state.board]);
   // Whether a cell was selected or deselected since the latest hint request.
   const selectionChangedRef = useRef(false);
+  // Whether the player may ask for hints now, for an answer that arrives
+  // after the host left Hint out.
+  const allowHintRef = useRef(allowHint);
+  useLayoutEffect(() => {
+    allowHintRef.current = allowHint;
+  }, [allowHint]);
 
   // Hint looks busy while the engine works on the board on screen. Once the
   // board changes, the answer on its way will be dropped, so there is nothing
@@ -373,6 +396,9 @@ function PuzzleSession({
     // worked: drop the answer, as no one saw it arrive. Hint has stopped
     // looking busy (see `finally`), so it can be asked again.
     if (!liveRef.current) return;
+    // The host left Hint out while the engine worked: drop the answer too.
+    // Hidden, it would still deselect the cell, for a hint no one sees.
+    if (!allowHintRef.current) return;
     // The engine may answer late (IPC, a remote API). If the board
     // changed meanwhile, the result is about a board that's gone, and its
     // Apply would overwrite the user's newer entries: drop it, leaving the
@@ -547,6 +573,11 @@ function PuzzleSession({
       ? state.board[state.selectedCell[0]][state.selectedCell[1]]
       : null;
 
+  // A hint, or why there is none, shows only while hints are allowed: a host
+  // that leaves Hint out mid-play hides the one on screen.
+  const shownHint = allowHint ? hint : null;
+  const shownHintError = allowHint ? hintError : null;
+
   return (
     <div
       ref={rootRef}
@@ -596,7 +627,7 @@ function PuzzleSession({
         highlightValue={filterValue}
         errors={state.errors}
         completed={state.completed}
-        hint={hint}
+        hint={shownHint}
         onCellClick={(row, col) => {
           const cell = state.board[row][col];
           const now = Date.now();
@@ -680,12 +711,14 @@ function PuzzleSession({
         onCheck={() => dispatch({ type: "CHECK" })}
         onHint={handleHint}
         hintPending={hintPending}
+        allowCheck={allowCheck}
+        allowHint={allowHint}
         checksUsed={checksUsed}
         hintsUsed={hintsUsed}
       />
       <HintPanel
-        hint={hint}
-        error={hintError}
+        hint={shownHint}
+        error={shownHintError}
         autoFilledMemo={hintAutoFilledMemo}
         board={state.board}
         onApply={handleApplyHint}
