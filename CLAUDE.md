@@ -148,6 +148,15 @@ Platform-specific behavior stays in the host and is threaded through its
 `initialRequest` / `onGenerated` / `onCleared` callbacks, so the player never
 learns about URLs or `window.history`.
 
+`<Player>` groups its controls by role, so the parts every puzzle has can stay
+in place when other puzzles get players of their own. Under the board comes
+Skyscrapers' own input: the number pad, then `SkyscrapersTools` (Fill memo,
+Highlight). Below it, `CommonControls` holds what any puzzle has: Undo and
+Reset, which only change the board, and Check and Hint, which tell the player
+about the solution, so a host may count them against a play; they look
+different and show how many times they were used. A new control goes in the
+group it belongs to, and `CommonControls` stays free of Skyscrapers' rules.
+
 Install + check (run in each package as needed):
 
 ```bash

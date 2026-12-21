@@ -21,7 +21,8 @@ import {
 } from "../utils/board";
 import { PuzzleGrid } from "./PuzzleGrid";
 import { NumberPad } from "./NumberPad";
-import { GameControls } from "./GameControls";
+import { SkyscrapersTools } from "./SkyscrapersTools";
+import { CommonControls } from "./CommonControls";
 import { HintPanel } from "./HintPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -201,8 +202,15 @@ function PuzzleSession({
     onActionRef.current = onAction;
     onHintRequestRef.current = onHintRequest;
   }, [onAction, onHintRequest]);
+  // How many times this play used Check and Hint, shown on their buttons.
+  // They count what the host hears of: each CHECK action, including the ones
+  // Hint runs, and each hint request. Reset and Undo leave them as they are,
+  // since the player was told something all the same.
+  const [checksUsed, setChecksUsed] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(0);
   const rawDispatch = useCallback((action: GameAction) => {
     if (!liveRef.current) return;
+    if (action.type === "CHECK") setChecksUsed((count) => count + 1);
     // Queued before the host hears of it. The reducer applies it at the next
     // render all the same, and an action the host's callback sets off (by
     // pressing a key, say) is then applied after this one, in the order the
@@ -292,6 +300,7 @@ function PuzzleSession({
   );
 
   const handleHint = useCallback(async () => {
+    setHintsUsed((count) => count + 1);
     callHost(onHintRequestRef.current);
     // Each click asks afresh: an answer still due for an earlier click is
     // dropped when it arrives.
@@ -637,6 +646,8 @@ function PuzzleSession({
           }
         }}
       />
+      {/* The puzzle's own input: the number pad and the tools that go with
+          it. Below them, the controls any puzzle has. */}
       <NumberPad
         n={puzzle.n}
         board={state.board}
@@ -655,17 +666,22 @@ function PuzzleSession({
         }
         onClearCandidates={() => dispatch({ type: "CLEAR_CANDIDATES" })}
       />
-      <GameControls
+      <SkyscrapersTools
         n={puzzle.n}
         highlightValue={filterValue}
         onHighlightChange={setFilterValue}
+        onFillCandidates={() => dispatch({ type: "FILL_ALL_CANDIDATES" })}
+      />
+      <hr className="my-4 w-full max-w-md border-gray-200 dark:border-slate-700" />
+      <CommonControls
         canUndo={state.history.length > 0}
         onUndo={() => dispatch({ type: "UNDO" })}
         onReset={() => setConfirmReset(true)}
+        onCheck={() => dispatch({ type: "CHECK" })}
         onHint={handleHint}
         hintPending={hintPending}
-        onCheck={() => dispatch({ type: "CHECK" })}
-        onFillCandidates={() => dispatch({ type: "FILL_ALL_CANDIDATES" })}
+        checksUsed={checksUsed}
+        hintsUsed={hintsUsed}
       />
       <HintPanel
         hint={hint}

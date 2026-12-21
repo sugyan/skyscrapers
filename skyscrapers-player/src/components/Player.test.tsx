@@ -945,3 +945,88 @@ describe("a hint that arrives late", () => {
     },
   );
 });
+
+describe("the Check and Hint counts", () => {
+  // What a screen reader hears about the count beside a button, from the
+  // button's description: null while it has none.
+  function used(label: string): string | null {
+    const id = findButton(label)?.getAttribute("aria-describedby");
+    return id ? (document.getElementById(id)?.textContent ?? null) : null;
+  }
+
+  function confirmReset() {
+    act(() => button("Reset").click());
+    const dialog = container.querySelector("dialog[open]");
+    if (!dialog) throw new Error("no open dialog");
+    const confirm = Array.from(dialog.querySelectorAll("button")).find(
+      (b) => b.textContent === "Reset",
+    );
+    act(() => confirm!.click());
+  }
+
+  it("count each check and hint in the play, including the checks Hint runs", async () => {
+    const hints = deferredEngine();
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hints.engine}
+      />,
+    );
+    expect(used("Check")).toBeNull();
+    expect(used("Hint")).toBeNull();
+
+    click("Check");
+    expect(used("Check")).toBe("Used 1 time");
+    expect(used("Hint")).toBeNull();
+
+    click("Hint");
+    await hints.resolve(null);
+    expect(used("Hint")).toBe("Used 1 time");
+
+    // A wrong entry makes Hint check the board instead of asking.
+    enter(2, 2, 1);
+    click("Hint");
+    expect(used("Hint")).toBe("Used 2 times");
+    expect(used("Check")).toBe("Used 2 times");
+  });
+
+  it("stay after Undo and Reset", () => {
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+      />,
+    );
+    enter(1, 1, 1);
+    click("Check");
+    press("z", { ctrlKey: true });
+    expect(values()[4]).toBe("");
+    expect(used("Check")).toBe("Used 1 time");
+    enter(1, 1, 1);
+    confirmReset();
+    expect(values()[4]).toBe("");
+    expect(used("Check")).toBe("Used 1 time");
+  });
+
+  it("start from zero on another puzzle", () => {
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+      />,
+    );
+    click("Check");
+    expect(used("Check")).toBe("Used 1 time");
+    rerender(
+      <Player
+        puzzle={puzzleOf(SOLUTION_B, CLUES_B)}
+        solution={SOLUTION_B}
+        engine={engine}
+      />,
+    );
+    expect(used("Check")).toBeNull();
+  });
+});
