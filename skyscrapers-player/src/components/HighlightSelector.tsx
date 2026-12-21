@@ -31,7 +31,7 @@ function ClearIcon() {
 }
 
 const pillBase =
-  "flex items-center justify-center gap-1.5 w-full px-3 py-2 text-base border rounded-md transition-colors duration-100 touch-manipulation select-none cursor-pointer";
+  "flex items-center justify-center gap-1.5 w-full px-3 py-1.5 text-sm border rounded-md transition-colors duration-100 touch-manipulation select-none cursor-pointer";
 const pillDefault =
   "border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-300";
 const pillActive =
@@ -52,8 +52,8 @@ const chipActive =
  * pad's answer row is value-entry only, so highlighting a digit board-wide —
  * including digits not yet placed anywhere — goes through this picker (or the
  * keyboard digit shortcut when no cell is selected). Open state and dismissal
- * live in GameControls so the panel can expand full-width in the controls flow
- * (see HighlightPanel) rather than overlaying the rows below.
+ * live in SkyscrapersTools so the panel can expand full-width in the controls
+ * flow (see HighlightPanel) rather than overlaying the controls below.
  */
 export function HighlightPill({
   active,
@@ -84,8 +84,9 @@ export function HighlightPill({
 
 /**
  * The 1..n chips (plus clear) for picking the highlighted number. Rendered
- * in-flow by GameControls between the control rows so it pushes the rows below
- * down instead of overlapping them. Re-selecting the active number clears it.
+ * in-flow by SkyscrapersTools, under Fill memo and Highlight, so it pushes the
+ * controls below down instead of overlapping them. Re-selecting the active
+ * number clears it.
  */
 export function HighlightPanel({
   n,

@@ -229,7 +229,7 @@ export function NumberPad({
   );
 
   return (
-    <div className="flex flex-col items-center gap-1.5 mt-8 mb-5">
+    <div className="flex flex-col items-center gap-1.5 mt-8 mb-3">
       <div
         className={`flex ${rowGapClass} items-end justify-center flex-wrap max-w-[90vw]`}
       >

@@ -1,43 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { HighlightPill, HighlightPanel } from "./HighlightSelector";
 
-interface GameControlsProps {
+interface SkyscrapersToolsProps {
   n: number;
   highlightValue: number | null;
   onHighlightChange: (next: number | null) => void;
-  canUndo: boolean;
-  onUndo: () => void;
-  onReset: () => void;
-  onHint: () => void;
-  /**
-   * The engine is working on a hint for the board on screen. Hint looks busy
-   * but stays clickable: a click asks again, and the pending answer is
-   * dropped.
-   */
-  hintPending: boolean;
-  onCheck: () => void;
   onFillCandidates: () => void;
 }
 
-export function GameControls({
+/**
+ * The tools that belong to Skyscrapers' number entry, under the number pad:
+ * Fill memo, which writes every possible candidate into the empty cells, and
+ * Highlight, which marks one digit across the board. Unlike the controls in
+ * `CommonControls`, they only make sense for a puzzle filled with numbers.
+ */
+export function SkyscrapersTools({
   n,
   highlightValue,
   onHighlightChange,
-  canUndo,
-  onUndo,
-  onReset,
-  onHint,
-  hintPending,
-  onCheck,
   onFillCandidates,
-}: GameControlsProps) {
+}: SkyscrapersToolsProps) {
   const [highlightOpen, setHighlightOpen] = useState(false);
   const pillRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!highlightOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
+    // Close on a click outside the picker, not on pointerdown. The panel
+    // takes up room in the layout, so closing it as a press starts would move
+    // the controls below it (Undo, Reset, Check, Hint) out from under the
+    // pointer before the press ends, and their click would be lost.
+    const onClick = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!pillRef.current?.contains(t) && !panelRef.current?.contains(t)) {
         setHighlightOpen(false);
@@ -59,10 +52,10 @@ export function GameControls({
         e.stopPropagation();
       }
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [highlightOpen]);
@@ -76,27 +69,15 @@ export function GameControls({
     setHighlightOpen(false);
   };
 
-  const primaryBtn =
-    "px-4 py-2 text-base border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation select-none";
-  const secondaryBtn =
-    "px-3 py-1.5 text-sm border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation select-none";
-  // Busy rather than disabled: disabling the focused button would drop
-  // keyboard focus, and an answer that never comes would lock it.
-  const hintBtn = `${secondaryBtn} aria-busy:opacity-50 aria-busy:cursor-progress`;
-
   return (
-    <div className="flex flex-col gap-2 my-4 w-full max-w-md">
-      <div className="grid grid-cols-3 gap-2">
+    <div className="flex flex-col gap-2 w-full max-w-md">
+      <div className="grid grid-cols-2 gap-2">
         <button
-          className={primaryBtn}
-          onClick={onUndo}
-          disabled={!canUndo}
-          aria-label="Undo"
+          type="button"
+          className="px-3 py-1.5 text-sm border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 touch-manipulation select-none"
+          onClick={onFillCandidates}
         >
-          Undo
-        </button>
-        <button className={primaryBtn} onClick={onCheck}>
-          Check
+          Fill memo
         </button>
         <div className="flex" ref={pillRef}>
           <HighlightPill
@@ -117,17 +98,6 @@ export function GameControls({
           />
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2">
-        <button className={hintBtn} onClick={onHint} aria-busy={hintPending}>
-          Hint
-        </button>
-        <button className={secondaryBtn} onClick={onFillCandidates}>
-          Fill memo
-        </button>
-        <button className={secondaryBtn} onClick={onReset}>
-          Reset
-        </button>
-      </div>
     </div>
   );
 }
