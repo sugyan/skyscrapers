@@ -154,8 +154,9 @@ Skyscrapers' own input: the number pad, then `SkyscrapersTools` (Fill memo,
 Highlight). Below it, `CommonControls` holds what any puzzle has: Undo and
 Reset, which only change the board, and Check and Hint, which tell the player
 about the solution, so a host may count them against a play; they look
-different and show how many times they were used. A new control goes in the
-group it belongs to, and `CommonControls` stays free of Skyscrapers' rules.
+different and show how many times they were used, and a host can turn either
+off (`allowCheck`, `allowHint`). A new control goes in the group it belongs
+to, and `CommonControls` stays free of Skyscrapers' rules.
 
 Install + check (run in each package as needed):
 

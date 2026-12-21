@@ -46,6 +46,19 @@ export interface PlayerProps {
   solution: number[][];
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
+  /**
+   * Whether the player may check the board against the solution. When false,
+   * there is no Check button, and Hint doesn't mark wrong entries either: it
+   * only says that some entry is wrong, without a `CHECK` action. Defaults to
+   * true. A host that ranks plays can turn it off where a check would not be
+   * fair.
+   */
+  allowCheck?: boolean;
+  /**
+   * Whether the player may ask for hints. When false, there is no Hint button.
+   * Defaults to true.
+   */
+  allowHint?: boolean;
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
   /**
@@ -57,7 +70,8 @@ export interface PlayerProps {
    * Called with every action that reaches the board's reducer, just before
    * the reducer applies it: the player's input, Undo, Reset and Check, and
    * the actions the player dispatches by itself, such as the memo marks Hint
-   * fills in and the check Hint runs when an entry is wrong. Actions that
+   * fills in and the check Hint runs when an entry is wrong (only while
+   * `allowCheck` is on). Actions that
    * leave the state as it was are reported too. Feeding the reported actions,
    * in order, through `gameReducer` from `createInitialState(puzzle,
    * solution)`, both exported by this package, rebuilds the game after each
@@ -167,6 +181,8 @@ function PuzzleSession({
   solution,
   engine,
   difficulty,
+  allowCheck = true,
+  allowHint = true,
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
@@ -320,9 +336,15 @@ function PuzzleSession({
     }
     if (errors.size > 0) {
       setPendingHint(null);
-      rawDispatch({ type: "CHECK" });
+      // Marking the wrong entries is a check, so Hint does it only while the
+      // player may check. Otherwise it says no more than that one is wrong.
+      if (allowCheck) rawDispatch({ type: "CHECK" });
       setHint(null);
-      setHintError("Fix incorrect entries first.");
+      setHintError(
+        allowCheck
+          ? "Fix incorrect entries first."
+          : "Some entries are wrong. Fix them before asking for a hint.",
+      );
       setHintAutoFilledMemo(false);
       return;
     }
@@ -397,6 +419,7 @@ function PuzzleSession({
     engine,
     puzzle,
     solution,
+    allowCheck,
     state.board,
     hintPending,
     pendingHint,
@@ -547,6 +570,11 @@ function PuzzleSession({
       ? state.board[state.selectedCell[0]][state.selectedCell[1]]
       : null;
 
+  // A hint, or why there is none, shows only while hints are allowed: a host
+  // that turns them off mid-play hides the one on screen.
+  const shownHint = allowHint ? hint : null;
+  const shownHintError = allowHint ? hintError : null;
+
   return (
     <div
       ref={rootRef}
@@ -596,7 +624,7 @@ function PuzzleSession({
         highlightValue={filterValue}
         errors={state.errors}
         completed={state.completed}
-        hint={hint}
+        hint={shownHint}
         onCellClick={(row, col) => {
           const cell = state.board[row][col];
           const now = Date.now();
@@ -680,12 +708,14 @@ function PuzzleSession({
         onCheck={() => dispatch({ type: "CHECK" })}
         onHint={handleHint}
         hintPending={hintPending}
+        allowCheck={allowCheck}
+        allowHint={allowHint}
         checksUsed={checksUsed}
         hintsUsed={hintsUsed}
       />
       <HintPanel
-        hint={hint}
-        error={hintError}
+        hint={shownHint}
+        error={shownHintError}
         autoFilledMemo={hintAutoFilledMemo}
         board={state.board}
         onApply={handleApplyHint}

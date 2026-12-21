@@ -172,6 +172,13 @@ function click(label: string) {
   act(() => button.click());
 }
 
+// What a screen reader hears about the count beside Check or Hint, from the
+// button's description: null while it has none.
+function used(label: string): string | null {
+  const id = findButton(label)?.getAttribute("aria-describedby");
+  return id ? (document.getElementById(id)?.textContent ?? null) : null;
+}
+
 // Indices into cells() of the selected cells.
 function selected(): number[] {
   return cells().flatMap((cell, i) =>
@@ -947,13 +954,6 @@ describe("a hint that arrives late", () => {
 });
 
 describe("the Check and Hint counts", () => {
-  // What a screen reader hears about the count beside a button, from the
-  // button's description: null while it has none.
-  function used(label: string): string | null {
-    const id = findButton(label)?.getAttribute("aria-describedby");
-    return id ? (document.getElementById(id)?.textContent ?? null) : null;
-  }
-
   function confirmReset() {
     act(() => button("Reset").click());
     const dialog = container.querySelector("dialog[open]");
@@ -1063,5 +1063,72 @@ describe("the Highlight picker", () => {
     act(() => check.click());
     expect(reported).toEqual([{ type: "CHECK" }]);
     expect(panel()).toBeNull();
+  });
+});
+
+describe("allowCheck and allowHint", () => {
+  function setup(
+    props: { allowCheck?: boolean; allowHint?: boolean },
+    hintEngine: SkyscrapersEngine = engine,
+  ) {
+    const reported: (GameAction | "hint")[] = [];
+    const view = (next: typeof props) => (
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={hintEngine}
+        onAction={(action) => reported.push(action)}
+        onHintRequest={() => reported.push("hint")}
+        {...next}
+      />
+    );
+    render(view(props));
+    return { reported, rerender: (next: typeof props) => rerender(view(next)) };
+  }
+
+  // Whether any cell is drawn as wrong.
+  function marked(): boolean {
+    return container.querySelector(".bg-error-bg, .bg-red-200") !== null;
+  }
+
+  it("without Check, leave out its button, and Hint only says an entry is wrong", () => {
+    const hints = deferredEngine();
+    const { reported } = setup({ allowCheck: false }, hints.engine);
+    expect(findButton("Check")).toBeUndefined();
+
+    enter(2, 2, 1);
+    click("Hint");
+    expect(container.textContent).toContain(
+      "Some entries are wrong. Fix them before asking for a hint.",
+    );
+    expect(marked()).toBe(false);
+    expect(reported).not.toContainEqual({ type: "CHECK" });
+    expect(hints.requests).toHaveLength(0);
+    expect(used("Hint")).toBe("Used 1 time");
+  });
+
+  it("without Hint, leave out its button", () => {
+    setup({ allowHint: false });
+    expect(findButton("Hint")).toBeUndefined();
+    expect(findButton("Check")).toBeDefined();
+  });
+
+  it("without either, leave Undo and Reset", () => {
+    setup({ allowCheck: false, allowHint: false });
+    expect(findButton("Check")).toBeUndefined();
+    expect(findButton("Hint")).toBeUndefined();
+    expect(findButton("Undo")).toBeDefined();
+    expect(findButton("Reset")).toBeDefined();
+  });
+
+  it("hide the hint on screen when hints are turned off", async () => {
+    const hints = deferredEngine();
+    const { rerender } = setup({}, hints.engine);
+    click("Hint");
+    await hints.resolve(placeHint(1, 1));
+    expect(findButton("Apply")).toBeDefined();
+    rerender({ allowHint: false });
+    expect(findButton("Apply")).toBeUndefined();
+    expect(container.textContent).not.toContain("Place 3 at R2C2");
   });
 });

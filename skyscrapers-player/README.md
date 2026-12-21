@@ -35,6 +35,8 @@ function App({ puzzle, solution }: { puzzle: Puzzle; solution: number[][] }) {
 
 Under the grid come the number pad and the tools that go with it, Fill memo and Highlight. Below them, a bar holds the controls any puzzle has: Undo and Reset on the left, and Check and Hint on the right. Check and Hint show how many times they were used in the current play, counted the way `onAction` and `onHintRequest` report them: each `CHECK` action, including the ones Hint runs when an entry is wrong, and each hint request. Undo and Reset don't take them back.
 
+A host that ranks plays can turn Check and Hint off with `allowCheck={false}` and `allowHint={false}` (both default to `true`). A control that is off has no button. Without Check, Hint doesn't mark wrong entries either: it only says that some entry is wrong, and no `CHECK` action is reported. Turning hints off also hides a hint already on screen.
+
 Passing a different puzzle starts it from scratch: the board, undo history and completion are reset. An equal puzzle passed again as new objects keeps the player's progress.
 
 Optional callbacks:
