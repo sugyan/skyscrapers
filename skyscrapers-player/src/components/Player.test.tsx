@@ -1030,3 +1030,38 @@ describe("the Check and Hint counts", () => {
     expect(used("Check")).toBeNull();
   });
 });
+
+describe("the Highlight picker", () => {
+  // The digits Highlight opens, or null while they are closed.
+  function panel(): Element | null {
+    return container.querySelector(
+      '[role="group"][aria-label="Highlight a number"]',
+    );
+  }
+
+  it("closes on the click of a press outside it, not as the press starts", () => {
+    const reported: GameAction[] = [];
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+        onAction={(action) => reported.push(action)}
+      />,
+    );
+    act(() => button("Highlight a number").click());
+    expect(panel()).not.toBeNull();
+
+    // The open panel takes up room above Check: closing it as the press
+    // starts would move Check out from under the pointer before its click.
+    const check = button("Check");
+    act(() => {
+      check.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(panel()).not.toBeNull();
+
+    act(() => check.click());
+    expect(reported).toEqual([{ type: "CHECK" }]);
+    expect(panel()).toBeNull();
+  });
+});

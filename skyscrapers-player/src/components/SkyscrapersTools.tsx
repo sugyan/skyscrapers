@@ -26,7 +26,11 @@ export function SkyscrapersTools({
 
   useEffect(() => {
     if (!highlightOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
+    // Close on a click outside the picker, not on pointerdown. The panel
+    // takes up room in the layout, so closing it as a press starts would move
+    // the controls below it (Undo, Reset, Check, Hint) out from under the
+    // pointer before the press ends, and their click would be lost.
+    const onClick = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!pillRef.current?.contains(t) && !panelRef.current?.contains(t)) {
         setHighlightOpen(false);
@@ -48,10 +52,10 @@ export function SkyscrapersTools({
         e.stopPropagation();
       }
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [highlightOpen]);
