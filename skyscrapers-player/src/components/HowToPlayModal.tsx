@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { cluesFromSolution } from "../utils/clues";
 
 interface HowToPlayModalProps {
   onClose: () => void;
@@ -11,12 +12,8 @@ const EXAMPLE_GRID = [
   [1, 2, 3, 4],
   [3, 4, 1, 2],
 ];
-const CLUES = {
-  top: [2, 3, 1, 2],
-  bottom: [3, 1, 4, 2],
-  left: [1, 2, 3, 2],
-  right: [4, 2, 1, 2],
-};
+// Counted from the grid, so that the two can't disagree.
+const CLUES = cluesFromSolution(EXAMPLE_GRID);
 // Highlight row index 1: [2, 1, 4, 3]
 const HIGHLIGHT_ROW = 1;
 
