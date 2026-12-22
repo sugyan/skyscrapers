@@ -1,3 +1,5 @@
+import { HIGHLIGHT_FILL, HIGHLIGHT_INK } from "../utils/highlight";
+
 interface HighlightPillProps {
   active: boolean;
   value: number | null;
@@ -35,18 +37,17 @@ const pillBase =
 const pillDefault =
   "border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-300";
 const pillActive =
-  "border-purple-500 dark:border-purple-400 bg-purple-100 dark:bg-purple-900/50 hover:bg-purple-200 dark:hover:bg-purple-900/70 text-purple-800 dark:text-purple-200";
+  "border-highlight dark:border-highlight-dark bg-highlight-bg dark:bg-highlight-bg-dark";
 
 const chipBase =
   "w-9 h-9 border rounded-md text-base font-medium transition-colors duration-100 touch-manipulation select-none cursor-pointer";
 const chipDefault =
   "border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200";
-const chipActive =
-  "border-purple-500 dark:border-purple-400 bg-purple-100 dark:bg-purple-900/50 hover:bg-purple-200 dark:hover:bg-purple-900/70 text-purple-800 dark:text-purple-200";
+const chipActive = `border-highlight dark:border-highlight-dark ${HIGHLIGHT_FILL} ${HIGHLIGHT_INK}`;
 
 /**
  * The button that opens the highlight picker. Shows "Highlight" when nothing is
- * highlighted and the active number (in purple) otherwise.
+ * highlighted and the active number, filled as on the board, otherwise.
  *
  * Highlighting is decoupled from cell selection and value entry: the number
  * pad's answer row is value-entry only, so highlighting a digit board-wide —
@@ -74,7 +75,11 @@ export function HighlightPill({
       }
     >
       {active ? (
-        <span className="font-medium tabular-nums">{value}</span>
+        <span
+          className={`rounded-[3px] px-1.5 font-semibold tabular-nums ${HIGHLIGHT_FILL} ${HIGHLIGHT_INK}`}
+        >
+          {value}
+        </span>
       ) : (
         <span>Highlight</span>
       )}

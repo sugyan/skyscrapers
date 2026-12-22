@@ -159,6 +159,13 @@ leave out Hint, or both; Hint checks the board before it gives a step, so
 there is no Hint without Check. A new control goes in the group it belongs
 to, and `CommonControls` stays free of Skyscrapers' rules.
 
+On the board, a cell's fill says what it is (a given, the digit picked with
+Highlight, a hint, an error), and a ring says that it is selected. Highlight
+has one color: strong where the digit is placed, pale where it can still go.
+Memo digits stay faint on purpose, since they are only notes. Keep the kinds
+of marks few, so that each stays easy to spot, and check a color (they are
+tokens in `src/styles/app.css`) in both themes.
+
 Install + check (run in each package as needed):
 
 ```bash

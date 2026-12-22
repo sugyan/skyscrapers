@@ -13,14 +13,18 @@
   --color-board-bg: #f8f9fb;
   --color-board-border: #9ca3af;
   --color-given-bg: #e5e7eb;
-  --color-selected-bg: #dbeafe;
-  --color-selected-ring: #3b82f6;
+  --color-selected-ring: #155dfc;
+  --color-highlight: #7a4fd0;
+  --color-highlight-bg: #e4dafb;
+  --color-hint-line-bg: #fef3c6;
   --color-error-bg: #fee2e2;
   --color-board-bg-dark: #1e293b;
   --color-board-border-dark: #475569;
   --color-given-bg-dark: #334155;
-  --color-selected-bg-dark: #1e3a5f;
-  --color-selected-ring-dark: #60a5fa;
+  --color-selected-ring-dark: #8ec5ff;
+  --color-highlight-dark: #b79af5;
+  --color-highlight-bg-dark: #3d3070;
+  --color-hint-line-bg-dark: #46331f;
   --color-error-bg-dark: #451a1a;
 }
 
@@ -36,6 +40,11 @@
     line-height: 1;
   }
 
+  /*
+   * These pastels are the same in both themes, so their digits are too. The
+   * keyframes set that color: until the wave reaches a cell, it has no fill
+   * yet and keeps the theme's own.
+   */
   .cell-rainbow {
     animation: rainbow 1.5s ease-in-out infinite;
     animation-delay: var(--rainbow-delay, 0s);
@@ -44,6 +53,7 @@
   @keyframes rainbow {
     0% {
       background-color: #ffd0d8;
+      color: var(--rainbow-ink);
     }
     16% {
       background-color: #ffe0be;
@@ -62,6 +72,7 @@
     }
     100% {
       background-color: #ffd0d8;
+      color: var(--rainbow-ink);
     }
   }
 
@@ -69,6 +80,8 @@
     .cell-rainbow {
       animation: none;
       background-color: #d4f5d4;
+      /* Over the cell's own text utilities, which are in a later layer. */
+      color: var(--rainbow-ink) !important;
     }
   }
 

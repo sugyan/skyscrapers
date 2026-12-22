@@ -104,21 +104,15 @@ export function PuzzleGrid({
       const isSelected =
         selectedCell !== null && selectedCell[0] === r && selectedCell[1] === c;
       const isSameValue =
-        !isSelected &&
         highlightValue !== null &&
         cell.value !== null &&
         cell.value === highlightValue;
       const isSameCandidate =
-        !isSelected &&
         highlightValue !== null &&
         cell.value === null &&
         cell.candidates.has(highlightValue) &&
         !rowVals[r].has(highlightValue) &&
         !colVals[c].has(highlightValue);
-      const isSameRowOrCol =
-        !isSelected &&
-        selectedCell !== null &&
-        (selectedCell[0] === r || selectedCell[1] === c);
 
       const inHintCell = hintCells.has(`${r},${c}`);
       const inHintLine = hintRows.has(r) || hintCols.has(c);
@@ -140,7 +134,6 @@ export function PuzzleGrid({
           selected={isSelected}
           sameValue={isSameValue}
           sameCandidate={isSameCandidate}
-          sameRowOrCol={isSameRowOrCol}
           hasError={errors.has(`${r},${c}`)}
           completed={completed}
           hintTarget={inHintCell}
