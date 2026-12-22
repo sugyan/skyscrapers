@@ -1,3 +1,5 @@
+import { HIGHLIGHT_FILL, HIGHLIGHT_INK } from "../utils/highlight";
+
 interface BoardCellProps {
   value: number | null;
   given: boolean;
@@ -6,7 +8,6 @@ interface BoardCellProps {
   selected: boolean;
   sameValue: boolean;
   sameCandidate: boolean;
-  sameRowOrCol: boolean;
   hasError: boolean;
   completed: boolean;
   hintTarget?: boolean;
@@ -17,14 +18,18 @@ interface BoardCellProps {
   onClick: () => void;
 }
 
+const PLAIN_FILL = "bg-board-bg dark:bg-board-bg-dark";
+
 function CandidatesGrid({
   candidates,
   blocked,
   n,
+  ink,
 }: {
   candidates: Set<number>;
   blocked?: Set<number>;
   n: number;
+  ink: string;
 }) {
   if (candidates.size === 0) return null;
 
@@ -44,7 +49,7 @@ function CandidatesGrid({
         const isBlocked = present && (blocked?.has(num) ?? false);
         const cls = isBlocked
           ? "text-candidate text-gray-300/50 line-through dark:text-slate-700/60"
-          : "text-candidate text-gray-500 dark:text-slate-400";
+          : `text-candidate ${ink}`;
         return (
           <span key={i} className={cls}>
             {present ? num : ""}
@@ -63,7 +68,6 @@ export function BoardCell({
   selected,
   sameValue,
   sameCandidate,
-  sameRowOrCol,
   hasError,
   completed,
   hintTarget = false,
@@ -76,31 +80,49 @@ export function BoardCell({
   const base =
     "cell-size flex items-center justify-center border border-board-border dark:border-board-border-dark transition-colors duration-100 text-xl touch-manipulation";
 
-  const bg = completed
-    ? "cell-rainbow"
-    : hasError && selected
-      ? "bg-red-200 dark:bg-red-900/50 ring-2 ring-selected-ring dark:ring-selected-ring-dark ring-inset z-10"
-      : hasError
-        ? "bg-error-bg dark:bg-error-bg-dark"
-        : selected
-          ? "bg-selected-bg dark:bg-selected-bg-dark ring-2 ring-selected-ring dark:ring-selected-ring-dark ring-inset z-10"
-          : hintTarget
-            ? "bg-amber-200 dark:bg-amber-700/50 ring-2 ring-amber-500 ring-inset z-10"
-            : hintLine
-              ? "bg-amber-100/60 dark:bg-amber-900/30"
-              : sameValue
-                ? "bg-blue-200 dark:bg-blue-900/40"
-                : sameCandidate
-                  ? "bg-purple-100 dark:bg-purple-900/30"
-                  : sameRowOrCol
-                    ? "bg-blue-100/60 dark:bg-slate-600/40"
-                    : given
-                      ? "bg-given-bg dark:bg-given-bg-dark"
-                      : "bg-board-bg dark:bg-board-bg-dark";
+  // The fill says what the cell is, and a ring which one is selected, so a
+  // selected cell keeps its fill. A gap inside the ring sets it off from a
+  // fill close to its own color, as the highlighted digit's is.
+  const fill = completed
+    ? given
+      ? "cell-rainbow [--rainbow-ink:var(--color-gray-800)]"
+      : "cell-rainbow [--rainbow-ink:var(--color-blue-800)]"
+    : hasError
+      ? "bg-error-bg dark:bg-error-bg-dark"
+      : hintTarget
+        ? "bg-amber-200 dark:bg-amber-700/50"
+        : hintLine
+          ? "bg-hint-line-bg dark:bg-hint-line-bg-dark"
+          : sameValue
+            ? HIGHLIGHT_FILL
+            : sameCandidate
+              ? "bg-highlight-bg dark:bg-highlight-bg-dark"
+              : given
+                ? "bg-given-bg dark:bg-given-bg-dark"
+                : PLAIN_FILL;
 
-  const font = given
-    ? "font-bold text-gray-800 dark:text-slate-100"
-    : "font-normal text-blue-600 dark:text-blue-400";
+  const ring = completed
+    ? ""
+    : selected
+      ? "inset-ring-2 inset-ring-selected-ring dark:inset-ring-selected-ring-dark ring-3 ring-board-bg dark:ring-board-bg-dark ring-inset sm:inset-ring-3 sm:ring-5 z-10"
+      : hintTarget
+        ? "ring-2 ring-amber-500 ring-inset z-10"
+        : "";
+
+  const font = given ? "font-bold" : "font-normal";
+  const ink =
+    fill === HIGHLIGHT_FILL
+      ? HIGHLIGHT_INK
+      : given
+        ? "text-gray-800 dark:text-slate-100"
+        : "text-blue-600 dark:text-blue-400";
+
+  // Memo digits are notes, fainter than the placed ones. On a colored fill
+  // they need a little more to look as faint as on a plain cell, not fainter.
+  const memoInk =
+    fill === PLAIN_FILL
+      ? "text-gray-500 dark:text-slate-400"
+      : "text-gray-600 dark:text-slate-300/80";
 
   const style = completed
     ? ({ "--rainbow-delay": `${(row + col) * 0.15}s` } as React.CSSProperties)
@@ -108,14 +130,19 @@ export function BoardCell({
 
   return (
     <div
-      className={`${base} ${bg} ${font} cursor-pointer`}
+      className={`${base} ${fill} ${ring} ${font} ${ink} cursor-pointer`}
       style={style}
       onClick={onClick}
     >
       {value != null ? (
         value
       ) : (
-        <CandidatesGrid candidates={candidates} blocked={blocked} n={n} />
+        <CandidatesGrid
+          candidates={candidates}
+          blocked={blocked}
+          n={n}
+          ink={memoInk}
+        />
       )}
     </div>
   );

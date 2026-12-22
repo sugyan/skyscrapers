@@ -175,7 +175,7 @@ function click(label: string) {
 // Indices into cells() of the selected cells.
 function selected(): number[] {
   return cells().flatMap((cell, i) =>
-    cell.classList.contains("ring-selected-ring") ? [i] : [],
+    cell.classList.contains("inset-ring-selected-ring") ? [i] : [],
   );
 }
 
