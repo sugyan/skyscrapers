@@ -15,7 +15,7 @@ interface BoardCellProps {
   row: number;
   col: number;
   n: number;
-  onClick: () => void;
+  onClick?: () => void;
 }
 
 const PLAIN_FILL = "bg-board-bg dark:bg-board-bg-dark";
@@ -130,7 +130,7 @@ export function BoardCell({
 
   return (
     <div
-      className={`${base} ${fill} ${ring} ${font} ${ink} cursor-pointer`}
+      className={`${base} ${fill} ${ring} ${font} ${ink} ${onClick ? "cursor-pointer" : ""}`}
       style={style}
       onClick={onClick}
     >

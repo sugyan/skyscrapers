@@ -10,6 +10,11 @@ export { PuzzleApp } from "./components/PuzzleApp";
 export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 
+// The board on its own, for a host that shows a game without playing it, such
+// as a replay (see `gameReducer` below).
+export { PuzzleGrid } from "./components/PuzzleGrid";
+export type { PuzzleGridProps } from "./components/PuzzleGrid";
+
 // Engine interface + shared engine types.
 //
 // The player package is transport-neutral: it exposes the
