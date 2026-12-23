@@ -595,7 +595,7 @@ function PuzzleSession({
     <div
       ref={rootRef}
       lang={locale}
-      className="flex flex-col items-center p-5 sm:p-8"
+      className="flex flex-col items-center p-5 sm:p-8 break-phrases"
       onClick={(e) => {
         // Tapping the outer container's empty area (not grid/numpad/etc.)
         // clears any current selection.

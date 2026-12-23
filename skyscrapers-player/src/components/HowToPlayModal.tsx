@@ -63,7 +63,7 @@ export function HowToPlayModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose();
       }}
-      className="backdrop:bg-black/50 bg-transparent p-4 max-w-md w-full m-auto"
+      className="backdrop:bg-black/50 bg-transparent p-4 max-w-md w-full m-auto break-phrases"
     >
       <div className="bg-white dark:bg-slate-800 rounded-lg max-h-[85vh] overflow-y-auto p-6 relative text-gray-900 dark:text-gray-100">
         <button

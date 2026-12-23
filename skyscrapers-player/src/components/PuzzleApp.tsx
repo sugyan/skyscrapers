@@ -218,7 +218,10 @@ export function PuzzleApp({
   }
 
   return (
-    <div lang={locale} className="flex flex-col items-center pt-10 px-5">
+    <div
+      lang={locale}
+      className="flex flex-col items-center pt-10 px-5 break-phrases"
+    >
       <h1 className="text-2xl font-bold mb-3">{t.title}</h1>
       <button
         onClick={() => setShowHowToPlay(true)}
@@ -262,7 +265,7 @@ export function PuzzleApp({
             value={seedInput}
             onChange={(e) => setSeedInput(e.target.value)}
             placeholder={t.generate.randomSeed}
-            className="flex-1 px-3 py-1.5 border border-gray-400 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm"
+            className="flex-1 min-w-0 px-3 py-1.5 border border-gray-400 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm"
           />
         </div>
         <div className="flex items-center gap-3 mb-3">
