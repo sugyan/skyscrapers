@@ -12,6 +12,8 @@ interface PuzzleGridProps {
   highlightValue: number | null;
   errors: Set<string>;
   completed: boolean;
+  /** Whether a completed board celebrates, as `<Player>`'s `celebrate` says. */
+  celebrate?: boolean;
   hint: HintResult | null;
   onCellClick: (row: number, col: number) => void;
 }
@@ -23,6 +25,7 @@ export function PuzzleGrid({
   highlightValue,
   errors,
   completed,
+  celebrate = true,
   hint,
   onCellClick,
 }: PuzzleGridProps) {
@@ -136,6 +139,7 @@ export function PuzzleGrid({
           sameCandidate={isSameCandidate}
           hasError={errors.has(`${r},${c}`)}
           completed={completed}
+          celebrate={celebrate}
           hintTarget={inHintCell}
           hintLine={inHintLine && !inHintCell}
           row={r}

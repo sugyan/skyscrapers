@@ -38,6 +38,10 @@ export interface PuzzleAppProps {
   ) => void;
   /** Called when the user leaves a puzzle via "New Puzzle". */
   onCleared?: () => void;
+  /** Whether a completed board celebrates, as for `<Player>`. */
+  celebrate?: boolean;
+  /** Called when the user completes a puzzle, as for `<Player>`. */
+  onComplete?: () => void;
 }
 
 const SIZES = [4, 5, 6, 7, 8] as const;
@@ -76,6 +80,8 @@ export function PuzzleApp({
   initialRequest,
   onGenerated,
   onCleared,
+  celebrate,
+  onComplete,
 }: PuzzleAppProps) {
   // Snapshot the initial request on the first render, via a lazy state
   // initializer that is never updated. This keeps the generation effect below
@@ -174,8 +180,10 @@ export function PuzzleApp({
           solution={current.solution}
           engine={engine}
           difficulty={lastDifficulty}
+          celebrate={celebrate}
           onNewPuzzle={handleNewPuzzle}
           onShowHowToPlay={() => setShowHowToPlay(true)}
+          onComplete={onComplete}
         />
         {lastSeed && (
           <p className="text-center text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-6">

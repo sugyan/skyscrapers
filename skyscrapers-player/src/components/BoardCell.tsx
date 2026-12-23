@@ -10,6 +10,7 @@ interface BoardCellProps {
   sameCandidate: boolean;
   hasError: boolean;
   completed: boolean;
+  celebrate: boolean;
   hintTarget?: boolean;
   hintLine?: boolean;
   row: number;
@@ -70,6 +71,7 @@ export function BoardCell({
   sameCandidate,
   hasError,
   completed,
+  celebrate,
   hintTarget = false,
   hintLine = false,
   row,
@@ -84,9 +86,11 @@ export function BoardCell({
   // selected cell keeps its fill. A gap inside the ring sets it off from a
   // fill close to its own color, as the highlighted digit's is.
   const fill = completed
-    ? given
-      ? "cell-rainbow [--rainbow-ink:var(--color-gray-800)]"
-      : "cell-rainbow [--rainbow-ink:var(--color-blue-800)]"
+    ? celebrate
+      ? given
+        ? "cell-rainbow [--rainbow-ink:var(--color-gray-800)]"
+        : "cell-rainbow [--rainbow-ink:var(--color-blue-800)]"
+      : "bg-completed-bg dark:bg-completed-bg-dark"
     : hasError
       ? "bg-error-bg dark:bg-error-bg-dark"
       : hintTarget
@@ -124,9 +128,10 @@ export function BoardCell({
       ? "text-gray-500 dark:text-slate-400"
       : "text-gray-600 dark:text-slate-300/80";
 
-  const style = completed
-    ? ({ "--rainbow-delay": `${(row + col) * 0.15}s` } as React.CSSProperties)
-    : undefined;
+  const style =
+    completed && celebrate
+      ? ({ "--rainbow-delay": `${(row + col) * 0.15}s` } as React.CSSProperties)
+      : undefined;
 
   return (
     <div

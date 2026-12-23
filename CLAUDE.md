@@ -166,6 +166,10 @@ Memo digits stay faint on purpose, since they are only notes. Keep the kinds
 of marks few, so that each stays easy to spot, and check a color (they are
 tokens in `src/styles/app.css`) in both themes.
 
+A completed board celebrates by itself. A host with several kinds of puzzles
+can turn that off with `celebrate` and celebrate all of them its own way, so
+with `celebrate` off the board only turns green, and nothing moves.
+
 Install + check (run in each package as needed):
 
 ```bash
