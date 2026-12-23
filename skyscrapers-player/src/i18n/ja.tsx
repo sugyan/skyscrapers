@@ -96,8 +96,8 @@ const difficulties: Record<Difficulty, string> = {
   easy: "簡単",
   medium: "普通",
   hard: "難しい",
-  expert: "超級",
-  master: "達人級",
+  expert: "激ムズ",
+  master: "極限",
 };
 
 /**

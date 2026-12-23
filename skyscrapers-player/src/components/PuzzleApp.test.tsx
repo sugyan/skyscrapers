@@ -85,8 +85,8 @@ describe("locale", () => {
       "簡単",
       "普通",
       "難しい",
-      "超級",
-      "達人級",
+      "激ムズ",
+      "極限",
     ]);
     await click("遊び方");
     expect(container.querySelector("dialog")?.textContent).toContain(
@@ -124,7 +124,7 @@ describe("locale", () => {
     );
     act(() => root.render(view("ja")));
     expect(container.textContent).toContain(
-      "5×5の「達人級」の問題は、100回試しても見つかりませんでした。",
+      "5×5の「極限」の問題は、100回試しても見つかりませんでした。",
     );
     expect(container.textContent).toContain("前回のシード：7");
   });

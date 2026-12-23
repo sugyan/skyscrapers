@@ -184,7 +184,7 @@ describe("a failed generation", () => {
       "Couldn't find a easy puzzle for size 8 in the configured number of attempts. Try another seed, a different size, or a lower difficulty.",
     );
     expect(ja.generate.notFound("expert", 4, "100")).toBe(
-      "4×4の「超級」の問題は、100回試しても見つかりませんでした。シード、サイズ、難易度のどれかを変えてみてください。",
+      "4×4の「激ムズ」の問題は、100回試しても見つかりませんでした。シード、サイズ、難易度のどれかを変えてみてください。",
     );
     expect(ja.generate.notFound("easy", 8, null)).toBe(
       "8×8の「簡単」の問題は、何度か試しても見つかりませんでした。シード、サイズ、難易度のどれかを変えてみてください。",
