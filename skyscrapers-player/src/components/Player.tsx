@@ -604,7 +604,10 @@ function PuzzleSession({
         }
       }}
     >
-      <div className="flex items-center gap-3 mb-5 w-full max-w-md">
+      {/* A narrow phone has no room for all of this in one row. "New puzzle"
+          breaks at its space then. Japanese has no spaces, so its labels go
+          to a second row whole instead of breaking inside a word. */}
+      <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 mb-5 w-full max-w-md break-keep">
         <h1 className="text-2xl font-bold">{t.title}</h1>
         {difficulty && (
           <span className="text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">
@@ -621,12 +624,14 @@ function PuzzleSession({
           </button>
         )}
         {onNewPuzzle && (
-          <button
-            onClick={onNewPuzzle}
-            className="ml-auto text-sm text-blue-600 dark:text-blue-400 underline cursor-pointer hover:text-blue-800 dark:hover:text-blue-300"
-          >
-            {t.newPuzzle}
-          </button>
+          <div className="grow basis-[min-content] text-right">
+            <button
+              onClick={onNewPuzzle}
+              className="text-sm text-blue-600 dark:text-blue-400 underline cursor-pointer hover:text-blue-800 dark:hover:text-blue-300"
+            >
+              {t.newPuzzle}
+            </button>
+          </div>
         )}
       </div>
       {state.completed && (
