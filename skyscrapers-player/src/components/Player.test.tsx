@@ -1130,3 +1130,102 @@ describe("assist", () => {
     expect(findButton("Apply")).toBeUndefined();
   });
 });
+
+describe("locale", () => {
+  const view = (
+    locale: PlayerProps["locale"],
+    hintEngine: SkyscrapersEngine = engine,
+  ) => (
+    <Player
+      puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+      solution={SOLUTION_A}
+      engine={hintEngine}
+      difficulty="hard"
+      locale={locale}
+      onNewPuzzle={() => {}}
+      onShowHowToPlay={() => {}}
+    />
+  );
+
+  function buttonNames(): string[] {
+    return Array.from(container.querySelectorAll("button"))
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent)
+      .filter((name) => !/^[\d×]$/.test(name));
+  }
+
+  it("is English unless the host picks another", () => {
+    render(view(undefined));
+    expect(container.firstElementChild?.getAttribute("lang")).toBe("en");
+    expect(container.textContent).toContain("Hard");
+    expect(buttonNames()).toEqual([
+      "How to Play",
+      "New puzzle",
+      "Clear candidates",
+      "Fill memo",
+      "Highlight a number",
+      "Undo",
+      "Reset",
+      "Check",
+      "Hint",
+    ]);
+  });
+
+  it('"ja" shows the player in Japanese', () => {
+    render(view("ja"));
+    expect(container.firstElementChild?.getAttribute("lang")).toBe("ja");
+    expect(container.textContent).toContain("難しい");
+    expect(buttonNames()).toEqual([
+      "遊び方",
+      "新しい問題",
+      "メモを消す",
+      "メモを埋める",
+      "ハイライトする数字を選ぶ",
+      "元に戻す",
+      "リセット",
+      "チェック",
+      "ヒント",
+    ]);
+
+    click("リセット");
+    expect(container.querySelector("dialog")?.textContent).toBe(
+      "リセットしますか？入力した数字とメモがすべて消えます。元に戻せません。キャンセルリセット",
+    );
+    click("キャンセル");
+
+    fill(SOLUTION_A);
+    expect(container.textContent).toContain("クリア！");
+  });
+
+  it('"ja" explains a hint in Japanese', async () => {
+    const hints = deferredEngine();
+    render(view("ja", hints.engine));
+    click("ヒント");
+    await hints.resolve(placeHint(1, 1));
+    for (const text of [
+      "候補が1つ",
+      "2行2列に3を入れる",
+      "2行2列は、候補が1つしか残っていません。",
+      "ヒントを出すために、メモを自動で埋めました。",
+    ]) {
+      expect(container.textContent).toContain(text);
+    }
+    click("反映");
+    expect(values()[4]).toBe("3");
+  });
+
+  it("can change during a play, which goes on", async () => {
+    render(view("en"));
+    enter(1, 1, 2);
+    click("Hint");
+    expect(container.textContent).toContain("Fix incorrect entries first.");
+
+    rerender(view("ja"));
+    expect(values()[4]).toBe("2");
+    // What is on screen changes along with the rest.
+    expect(container.textContent).toContain(
+      "先に、間違っている数字を直してください。",
+    );
+    click("元に戻す");
+    expect(values()[4]).toBe("");
+  });
+});

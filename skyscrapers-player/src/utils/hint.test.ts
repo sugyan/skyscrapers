@@ -1,13 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  TECHNIQUE_DESCRIPTIONS,
-  TECHNIQUE_LABELS,
   candidateDiffs,
-  cellLabel,
-  cluePositionLabel,
   hasCandidateMismatch,
-  lineLabel,
-  reasonText,
   relevantCells,
   relevantClues,
   relevantLines,
@@ -65,40 +59,6 @@ function eliminateHint(
     candidates,
   };
 }
-
-describe("labels", () => {
-  it("covers every Technique key", () => {
-    for (const value of Object.values(TECHNIQUE_LABELS)) {
-      expect(value.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("has a non-empty description for every technique", () => {
-    const labelKeys = Object.keys(TECHNIQUE_LABELS);
-    const descKeys = Object.keys(TECHNIQUE_DESCRIPTIONS);
-    expect(descKeys.sort()).toEqual(labelKeys.sort());
-    for (const value of Object.values(TECHNIQUE_DESCRIPTIONS)) {
-      expect(value.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("formats cell coordinates 1-indexed", () => {
-    expect(cellLabel(0, 0)).toBe("R1C1");
-    expect(cellLabel(2, 4)).toBe("R3C5");
-  });
-
-  it("formats line labels", () => {
-    expect(lineLabel({ row: 0 })).toBe("row 1");
-    expect(lineLabel({ col: 3 })).toBe("column 4");
-  });
-
-  it("formats clue position labels", () => {
-    expect(cluePositionLabel({ top: 0 })).toBe("top clue of column 1");
-    expect(cluePositionLabel({ bottom: 1 })).toBe("bottom clue of column 2");
-    expect(cluePositionLabel({ left: 2 })).toBe("left clue of row 3");
-    expect(cluePositionLabel({ right: 3 })).toBe("right clue of row 4");
-  });
-});
 
 describe("relevantCells", () => {
   const candidates = [
@@ -225,72 +185,6 @@ describe("relevantLines and relevantClues", () => {
     };
     expect(relevantClues(hint)).toEqual([{ top: 2 }]);
     expect(relevantLines(hint)).toEqual([]);
-  });
-});
-
-describe("reasonText", () => {
-  const candidates = [[[]]] as number[][][];
-
-  it("describes a naked single", () => {
-    expect(reasonText(placeHint(1, 2, 4, candidates))).toBe(
-      "R2C3 has only one remaining candidate.",
-    );
-  });
-
-  it("describes a hidden single in a line", () => {
-    expect(reasonText(eliminateHint(0, 0, 5, { row: 0 }, candidates))).toBe(
-      "5 can only go in one cell of row 1.",
-    );
-  });
-
-  it("describes a fish pattern", () => {
-    const hint: HintResult = {
-      step: {
-        technique: "x-wing",
-        actions: [],
-        reason: {
-          kind: "fish-pattern",
-          value: 3,
-          base_lines: [{ row: 0 }, { row: 2 }],
-          cover_lines: [{ col: 1 }, { col: 4 }],
-        },
-      },
-      candidates,
-    };
-    expect(reasonText(hint)).toContain("Fish pattern on value 3");
-    expect(reasonText(hint)).toContain("row 1, row 3");
-    expect(reasonText(hint)).toContain("column 2, column 5");
-  });
-
-  it("names both ALS groups and the link/eliminated values", () => {
-    const hint: HintResult = {
-      step: {
-        technique: "als-xz",
-        actions: [{ kind: "eliminate", row: 1, col: 4, value: 4 }],
-        reason: {
-          kind: "als-xz-elimination",
-          als_a: [
-            [1, 0],
-            [1, 1],
-            [1, 3],
-          ],
-          als_b: [
-            [2, 0],
-            [2, 1],
-            [2, 3],
-            [2, 4],
-          ],
-          rcc_value: 5,
-          eliminated_value: 4,
-        },
-      },
-      candidates,
-    };
-    expect(reasonText(hint)).toBe(
-      "ALS-XZ: groups {R2C1, R2C2, R2C4} and {R3C1, R3C2, R3C4, R3C5} " +
-        "link through 5, forcing 4 into one of them — so 4 is removed " +
-        "from cells seeing both.",
-    );
   });
 });
 

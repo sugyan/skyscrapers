@@ -9,6 +9,11 @@ export type { PlayerProps } from "./components/Player";
 export { PuzzleApp } from "./components/PuzzleApp";
 export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
 export { HowToPlayModal } from "./components/HowToPlayModal";
+export type { HowToPlayModalProps } from "./components/HowToPlayModal";
+
+// The languages the components above take as their `locale`.
+export { LOCALES } from "./i18n/locale";
+export type { Locale } from "./i18n/locale";
 
 // Engine interface + shared engine types.
 //

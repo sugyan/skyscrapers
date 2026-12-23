@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { useText } from "../i18n/locale";
 
 interface CommonControlsProps {
   canUndo: boolean;
@@ -103,6 +104,7 @@ function AssistButton({
   onClick: () => void;
   busy?: boolean;
 }) {
+  const t = useText();
   const usedId = useId();
   return (
     <div className="relative">
@@ -125,7 +127,7 @@ function AssistButton({
             {used}
           </span>
           <span id={usedId} className="sr-only">
-            Used {used} {used === 1 ? "time" : "times"}
+            {t.controls.used(used)}
           </span>
         </>
       )}
@@ -159,6 +161,7 @@ export function CommonControls({
   checksUsed,
   hintsUsed,
 }: CommonControlsProps) {
+  const t = useText();
   return (
     <div className="flex w-full max-w-md items-center justify-between gap-4">
       <div className="flex gap-2">
@@ -169,18 +172,18 @@ export function CommonControls({
           disabled={!canUndo}
         >
           <UndoIcon />
-          Undo
+          {t.controls.undo}
         </button>
         <button type="button" className={plainButton} onClick={onReset}>
           <ResetIcon />
-          Reset
+          {t.controls.reset}
         </button>
       </div>
       {(allowCheck || allowHint) && (
         <div className="flex gap-2">
           {allowCheck && (
             <AssistButton
-              label="Check"
+              label={t.controls.check}
               icon={<CheckIcon />}
               used={checksUsed}
               onClick={onCheck}
@@ -188,7 +191,7 @@ export function CommonControls({
           )}
           {allowHint && (
             <AssistButton
-              label="Hint"
+              label={t.controls.hint}
               icon={<HintIcon />}
               used={hintsUsed}
               onClick={onHint}

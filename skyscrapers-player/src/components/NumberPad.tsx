@@ -1,3 +1,4 @@
+import { useText } from "../i18n/locale";
 import type { BoardCell } from "../state/types";
 
 interface NumberPadProps {
@@ -130,6 +131,7 @@ export function NumberPad({
   onToggleCandidate,
   onClearCandidates,
 }: NumberPadProps) {
+  const t = useText();
   // Count how many of each digit are placed on the board
   const placedCounts = new Map<number, number>();
   for (let r = 0; r < n; r++) {
@@ -221,7 +223,7 @@ export function NumberPad({
       key="clear"
       className={`${btnBase} flex items-center justify-center ${memoDisabled ? `${btnDisabled}` : `${btnDefault} text-red-600 dark:text-red-400`}`}
       disabled={memoDisabled}
-      aria-label="Clear candidates"
+      aria-label={t.controls.clearMemo}
       {...tapProps(onClearCandidates, memoDisabled)}
     >
       <EraserIcon />

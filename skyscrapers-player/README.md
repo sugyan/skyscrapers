@@ -37,6 +37,8 @@ Under the grid come the number pad and the tools that go with it, Fill memo and 
 
 A host that ranks plays can leave Check and Hint out with `assist`: `"hint"`, the default, shows both, `"check"` only Check, and `"none"` neither. A control that is left out has no button. Hint checks the entries before it gives a step, and marks the wrong ones, so there is no Hint without Check. Leaving Hint out during a play hides the hint on screen, and drops an answer the engine gives after that.
 
+The player speaks English and Japanese. `locale` sets the language of every text it shows, hints included: `"en"`, the default, or `"ja"`. It can change during a play, which goes on as it was. `PuzzleApp` and `HowToPlayModal` below take it too, and the package exports `LOCALES`, the list of languages.
+
 Passing a different puzzle starts it from scratch: the board, undo history and completion are reset. An equal puzzle passed again as new objects keeps the player's progress.
 
 Optional callbacks:
@@ -82,6 +84,7 @@ This is what `skyscrapers-web` renders, so any other host that mounts it gets th
 | `initialRequest`                   | A `{ n, seed, difficulty? }` to generate on first render. Only the first render's value is read. |
 | `onGenerated(n, seed, difficulty)` | Fired after the user generates from the form (not for `initialRequest`).                         |
 | `onCleared()`                      | Fired when the user leaves a puzzle via "New Puzzle".                                            |
+| `locale`                           | The language of the whole app, `"en"` (the default) or `"ja"`.                                   |
 
 `HowToPlayModal` is exported separately for hosts that want to surface the rules outside `PuzzleApp`.
 

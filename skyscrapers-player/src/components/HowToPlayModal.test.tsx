@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import type { Locale } from "../i18n/locale";
 import { HowToPlayModal } from "./HowToPlayModal";
 
 // Lets React know that the updates below are wrapped in act().
@@ -40,11 +41,17 @@ function exampleBoard(): string[] {
 }
 
 describe("HowToPlayModal", () => {
-  it("shows the clues of its example grid", () => {
+  function render(locale?: Locale) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => root.render(<HowToPlayModal onClose={() => {}} />));
+    act(() =>
+      root.render(<HowToPlayModal onClose={() => {}} locale={locale} />),
+    );
+  }
+
+  it("shows the clues of its example grid", () => {
+    render();
 
     // From the top, the 4 heading the first column hides the rest; from the
     // left, the third row rises all the way.
@@ -56,5 +63,16 @@ describe("HowToPlayModal", () => {
       "2 3 4 1 2 2",
       ". 2 1 3 2 .",
     ]);
+  });
+
+  it.each([
+    [undefined, "How to Play", "2 — visible (first building)"],
+    ["ja", "遊び方", "2：見える（いちばん手前）"],
+  ] as const)("tells the rules in its locale (%s)", (locale, heading, item) => {
+    render(locale);
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.getAttribute("lang")).toBe(locale ?? "en");
+    expect(dialog?.querySelector("h2")?.textContent).toBe(heading);
+    expect(dialog?.querySelector("li")?.textContent).toBe(item);
   });
 });

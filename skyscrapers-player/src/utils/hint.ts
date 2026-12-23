@@ -1,71 +1,5 @@
-import type {
-  CluePosition,
-  HintResult,
-  Line,
-  Technique,
-} from "../engine/types";
+import type { CluePosition, HintResult, Line } from "../engine/types";
 import type { BoardCell } from "../state/types";
-
-export const TECHNIQUE_LABELS: Record<Technique, string> = {
-  "naked-singles": "Naked Single",
-  "hidden-singles": "Hidden Single",
-  "clue-pruning": "Clue Pruning",
-  "visibility-analysis": "Visibility Analysis",
-  "naked-sets": "Naked Set",
-  "x-wing": "X-Wing",
-  "xy-chain": "XY-Chain",
-  "als-xz": "ALS-XZ",
-  "prefix-permutation": "Prefix Permutation",
-  "simple-permutation": "Simple Permutation",
-  "permutation-enumeration": "Permutation Enumeration",
-  "dual-clue-permutation": "Dual-Clue Permutation",
-  "simple-forcing-chain": "Simple Forcing Chain",
-  "full-forcing-chain": "Full Forcing Chain",
-};
-
-export const TECHNIQUE_DESCRIPTIONS: Record<Technique, string> = {
-  "naked-singles": "A cell has only one possible value left.",
-  "hidden-singles": "A value fits in only one cell of a row or column.",
-  "clue-pruning":
-    "An edge clue rules out values that can't be placed without breaking visibility.",
-  "visibility-analysis":
-    "Combining a clue with placed buildings forces or forbids specific values.",
-  "naked-sets":
-    "A group of cells in a line shares exactly that many candidates, locking those values to those cells.",
-  "x-wing":
-    "A value's candidates form a rectangle across two rows/columns, so other cells in those columns/rows can't hold it.",
-  "xy-chain":
-    "A chain of cells with exactly two candidates each forces a value into one endpoint, so cells sharing a row or column with both ends can drop it.",
-  "als-xz":
-    "Two cell groups, each one short of being locked to a fixed set of values, share a common value, letting another shared value be eliminated from cells that share a row or column with both groups.",
-  "prefix-permutation":
-    "Reading out from an edge clue, the cells up to this one already fix how many buildings are visible so far. If every way of filling them makes the clue's count unreachable, the value is ruled out.",
-  "simple-permutation":
-    "Only one row/column permutation matches the clue, fixing some cells.",
-  "permutation-enumeration":
-    "Enumerating row/column permutations consistent with a clue rules out candidates that appear in none of them.",
-  "dual-clue-permutation":
-    "Combining two opposing clues on the same line rules out permutations and their candidates.",
-  "simple-forcing-chain":
-    "Assuming a value in a cell quickly leads to a contradiction, so it can be removed.",
-  "full-forcing-chain":
-    "Following a chain of forced consequences from a guess leads to a contradiction.",
-};
-
-export function lineLabel(line: Line): string {
-  return "row" in line ? `row ${line.row + 1}` : `column ${line.col + 1}`;
-}
-
-export function cluePositionLabel(clue: CluePosition): string {
-  if ("top" in clue) return `top clue of column ${clue.top + 1}`;
-  if ("bottom" in clue) return `bottom clue of column ${clue.bottom + 1}`;
-  if ("left" in clue) return `left clue of row ${clue.left + 1}`;
-  return `right clue of row ${clue.right + 1}`;
-}
-
-export function cellLabel(row: number, col: number): string {
-  return `R${row + 1}C${col + 1}`;
-}
 
 /** Cells that the hint reasoning touches, gathered from actions + reason. */
 export function relevantCells(hint: HintResult): [number, number][] {
@@ -136,42 +70,6 @@ export function relevantClues(hint: HintResult): CluePosition[] {
       return [reason.clue_a, reason.clue_b];
     default:
       return [];
-  }
-}
-
-/** Plain-language summary of why the solver took this step. */
-export function reasonText(hint: HintResult): string {
-  const reason = hint.step.reason;
-  switch (reason.kind) {
-    case "single-candidate":
-      return `${cellLabel(reason.row, reason.col)} has only one remaining candidate.`;
-    case "unique-in-line":
-      return `${reason.value} can only go in one cell of ${lineLabel(reason.line)}.`;
-    case "set-in-line": {
-      const cells = reason.cells.map(([r, c]) => cellLabel(r, c)).join(", ");
-      return `In ${lineLabel(reason.line)}, the values {${reason.values.join(", ")}} are confined to ${cells}.`;
-    }
-    case "fish-pattern":
-      return `Fish pattern on value ${reason.value}: candidates in ${reason.base_lines.map(lineLabel).join(", ")} are covered by ${reason.cover_lines.map(lineLabel).join(", ")}.`;
-    case "permutation-elimination":
-      return `Permutation reasoning on ${lineLabel(reason.line)} (${cluePositionLabel(reason.clue)}) rules out the eliminated candidates.`;
-    case "dual-clue-permutation-elimination":
-      return `Combining ${cluePositionLabel(reason.clue_a)} and ${cluePositionLabel(reason.clue_b)} on ${lineLabel(reason.line)} rules out the eliminated candidates.`;
-    case "xy-chain-elimination": {
-      const cells = reason.chain.map(([r, c]) => cellLabel(r, c)).join(" → ");
-      return `XY-Chain ${cells} forces ${reason.eliminated_value} into one of its endpoints, eliminating it from cells seeing both ends.`;
-    }
-    case "als-xz-elimination": {
-      const setA = reason.als_a.map(([r, c]) => cellLabel(r, c)).join(", ");
-      const setB = reason.als_b.map(([r, c]) => cellLabel(r, c)).join(", ");
-      return `ALS-XZ: groups {${setA}} and {${setB}} link through ${reason.rcc_value}, forcing ${reason.eliminated_value} into one of them — so ${reason.eliminated_value} is removed from cells seeing both.`;
-    }
-    case "forcing-chain-elimination":
-      return `Assuming ${reason.assumed_value} at ${cellLabel(reason.assumed_cell[0], reason.assumed_cell[1])} leads to a contradiction, so it can be eliminated.`;
-    case "initial-clue-constraint":
-      return `The ${cluePositionLabel(reason.clue)} forces this elimination from the start.`;
-    case "visibility-forcing":
-      return `Visibility analysis on ${lineLabel(reason.line)} (${cluePositionLabel(reason.clue)}) forces this constraint.`;
   }
 }
 

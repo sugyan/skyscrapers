@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useText } from "../i18n/locale";
 import { HighlightPill, HighlightPanel } from "./HighlightSelector";
 
 interface SkyscrapersToolsProps {
@@ -20,6 +21,7 @@ export function SkyscrapersTools({
   onHighlightChange,
   onFillCandidates,
 }: SkyscrapersToolsProps) {
+  const t = useText();
   const [highlightOpen, setHighlightOpen] = useState(false);
   const pillRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -77,7 +79,7 @@ export function SkyscrapersTools({
           className="px-3 py-1.5 text-sm border border-gray-400 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 touch-manipulation select-none"
           onClick={onFillCandidates}
         >
-          Fill memo
+          {t.controls.fillMemo}
         </button>
         <div className="flex" ref={pillRef}>
           <HighlightPill

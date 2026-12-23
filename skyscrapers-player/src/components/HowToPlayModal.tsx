@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
+import { DICTIONARIES, type Locale } from "../i18n/locale";
 import { cluesFromSolution } from "../utils/clues";
 
-interface HowToPlayModalProps {
+export interface HowToPlayModalProps {
   onClose: () => void;
+  /** The language of the rules: `"en"`, the default, or `"ja"`. */
+  locale?: Locale;
 }
 
 // 4x4 example puzzle
@@ -14,10 +17,14 @@ const EXAMPLE_GRID = [
 ];
 // Counted from the grid, so that the two can't disagree.
 const CLUES = cluesFromSolution(EXAMPLE_GRID);
-// Highlight row index 1: [2, 1, 4, 3]
+// Highlight row index 1: [2, 1, 4, 3], which the dictionaries go through
 const HIGHLIGHT_ROW = 1;
 
-export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
+export function HowToPlayModal({
+  onClose,
+  locale = "en",
+}: HowToPlayModalProps) {
+  const t = DICTIONARIES[locale];
   const dialogRef = useRef<HTMLDialogElement>(null);
   // The cleanup-driven dialog.close() fires a close event we must ignore;
   // otherwise React StrictMode's mount → cleanup → remount cycle treats the
@@ -51,6 +58,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   return (
     <dialog
       ref={dialogRef}
+      lang={locale}
       onClose={handleClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose();
@@ -61,66 +69,42 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
         <button
           onClick={requestClose}
           className="absolute top-3 right-3 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 text-xl leading-none cursor-pointer"
-          aria-label="Close"
+          aria-label={t.close}
         >
           &times;
         </button>
 
-        <h2 className="text-xl font-bold mb-4">How to Play</h2>
+        <h2 className="text-xl font-bold mb-4">{t.howToPlay}</h2>
 
         <section className="mb-4">
-          <h3 className="font-semibold mb-1">Goal</h3>
-          <p className="text-sm leading-relaxed">
-            Fill the grid so that each row and column contains every number from
-            1 to <em>n</em> exactly once (where <em>n</em> is the grid size).
-          </p>
+          <h3 className="font-semibold mb-1">{t.rules.goal}</h3>
+          <p className="text-sm leading-relaxed">{t.rules.goalText}</p>
         </section>
 
         <section className="mb-4">
-          <h3 className="font-semibold mb-1">Clues</h3>
-          <p className="text-sm leading-relaxed">
-            Each number in the grid represents a building of that height. The
-            clue numbers around the edges tell you how many buildings are{" "}
-            <strong>visible</strong> when looking along that row or column from
-            that direction. A taller building hides all shorter buildings behind
-            it.
-          </p>
+          <h3 className="font-semibold mb-1">{t.rules.clues}</h3>
+          <p className="text-sm leading-relaxed">{t.rules.cluesText}</p>
         </section>
 
         <section className="mb-4">
-          <h3 className="font-semibold mb-2">Example</h3>
+          <h3 className="font-semibold mb-2">{t.rules.example}</h3>
           <div className="flex justify-center mb-3">
             <ExampleGrid />
           </div>
-          <p className="text-sm leading-relaxed">
-            Look at the highlighted row{" "}
-            <strong className="font-mono">[2, 1, 4, 3]</strong> from the left
-            (clue = <strong>2</strong>):
-          </p>
+          <p className="text-sm leading-relaxed">{t.rules.exampleText}</p>
           <ul className="text-sm leading-relaxed list-disc ml-5 mt-1">
-            <li>
-              <strong>2</strong> — visible (first building)
-            </li>
-            <li>
-              <strong>1</strong> — hidden behind 2
-            </li>
-            <li>
-              <strong>4</strong> — visible (taller than 2)
-            </li>
-            <li>
-              <strong>3</strong> — hidden behind 4
-            </li>
+            {t.rules.exampleBuildings.map((text, i) => (
+              <li key={i}>{text}</li>
+            ))}
           </ul>
-          <p className="text-sm mt-1">
-            2 buildings are visible, matching the clue.
-          </p>
+          <p className="text-sm mt-1">{t.rules.exampleResult}</p>
         </section>
 
         <button
           onClick={requestClose}
           className="w-full mt-2 px-4 py-2 text-sm font-medium border border-gray-400 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700"
         >
-          Got it!
+          {t.rules.gotIt}
         </button>
       </div>
     </dialog>
