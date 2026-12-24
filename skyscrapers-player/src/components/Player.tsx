@@ -12,7 +12,8 @@ import type {
   HintResult,
   SkyscrapersEngine,
 } from "../engine/types";
-import { LocaleContext, useLocale, useText, type Locale } from "../i18n/locale";
+import { MessagesContext, useMessages } from "../messages/context";
+import { defaultMessages, type Messages } from "../messages/default-messages";
 import { createInitialState, gameReducer } from "../state/reducer";
 import { relevantCells } from "../utils/hint";
 import {
@@ -48,10 +49,10 @@ export interface PlayerProps {
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
   /**
-   * The language of every text the player shows, hints included: `"en"`, the
-   * default, or `"ja"`. It can change during a play, which goes on as it was.
+   * Every text the player shows, hints and accessible names included. English
+   * by default. They can change during a play, which goes on as it was.
    */
-  locale?: Locale;
+  messages?: Messages;
   /**
    * The help the player may ask for, which uses the solution: `"hint"`, the
    * default, shows Check and Hint, `"check"` only Check, and `"none"`
@@ -104,11 +105,11 @@ export interface PlayerProps {
  * built from the puzzle's content rather than its object identity, so a host
  * that rebuilds an equal puzzle on every render keeps the player's progress.
  */
-export function Player({ locale = "en", ...props }: PlayerProps) {
+export function Player({ messages = defaultMessages, ...props }: PlayerProps) {
   return (
-    <LocaleContext value={locale}>
+    <MessagesContext value={messages}>
       <PuzzleSession key={puzzleKey(props.puzzle, props.solution)} {...props} />
-    </LocaleContext>
+    </MessagesContext>
   );
 }
 
@@ -192,9 +193,8 @@ function PuzzleSession({
   onComplete,
   onAction,
   onHintRequest,
-}: Omit<PlayerProps, "locale">) {
-  const locale = useLocale();
-  const t = useText();
+}: Omit<PlayerProps, "messages">) {
+  const t = useMessages();
   const [state, reducerDispatch] = useReducer(
     gameReducer,
     { puzzle, solution },
@@ -594,8 +594,7 @@ function PuzzleSession({
   return (
     <div
       ref={rootRef}
-      lang={locale}
-      className="flex flex-col items-center p-5 sm:p-8 break-phrases"
+      className="flex flex-col items-center p-5 sm:p-8"
       onClick={(e) => {
         // Tapping the outer container's empty area (not grid/numpad/etc.)
         // clears any current selection.
@@ -605,7 +604,7 @@ function PuzzleSession({
       }}
     >
       {/* A narrow phone has no room for all of this in one row. "New puzzle"
-          breaks at its space then. Japanese has no spaces, so its labels go
+          breaks at its space then. A label in a language without spaces goes
           to a second row whole instead of breaking inside a word. */}
       <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 mb-5 w-full max-w-md break-keep">
         <h1 className="text-2xl font-bold">{t.title}</h1>

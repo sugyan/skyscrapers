@@ -11,9 +11,10 @@ export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
 export { HowToPlayModal } from "./components/HowToPlayModal";
 export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 
-// The languages the components above take as their `locale`.
-export { LOCALES } from "./i18n/locale";
-export type { Locale } from "./i18n/locale";
+// Every text of the components above, in English, and the shape of the
+// `messages` that a host can pass to them instead.
+export { defaultMessages } from "./messages/default-messages";
+export type { Messages } from "./messages/default-messages";
 
 // Engine interface + shared engine types.
 //

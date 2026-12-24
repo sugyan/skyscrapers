@@ -1,4 +1,4 @@
-import { useText } from "../i18n/locale";
+import { useMessages } from "../messages/context";
 import { HIGHLIGHT_FILL, HIGHLIGHT_INK } from "../utils/highlight";
 
 interface HighlightPillProps {
@@ -63,7 +63,7 @@ export function HighlightPill({
   open,
   onToggle,
 }: HighlightPillProps) {
-  const t = useText();
+  const t = useMessages();
   return (
     <button
       type="button"
@@ -101,7 +101,7 @@ export function HighlightPanel({
   onSelect,
   onClear,
 }: HighlightPanelProps) {
-  const t = useText();
+  const t = useMessages();
   const active = value !== null;
   return (
     <div

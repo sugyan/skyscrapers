@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { DICTIONARIES, type Locale } from "../i18n/locale";
+import { defaultMessages, type Messages } from "../messages/default-messages";
 import { cluesFromSolution } from "../utils/clues";
 
 export interface HowToPlayModalProps {
   onClose: () => void;
-  /** The language of the rules: `"en"`, the default, or `"ja"`. */
-  locale?: Locale;
+  /** The texts, `rules` above all. English by default. */
+  messages?: Messages;
 }
 
 // 4x4 example puzzle
@@ -17,14 +17,13 @@ const EXAMPLE_GRID = [
 ];
 // Counted from the grid, so that the two can't disagree.
 const CLUES = cluesFromSolution(EXAMPLE_GRID);
-// Highlight row index 1: [2, 1, 4, 3], which the dictionaries go through
+// Highlight row index 1: [2, 1, 4, 3], which the messages go through
 const HIGHLIGHT_ROW = 1;
 
 export function HowToPlayModal({
   onClose,
-  locale = "en",
+  messages: t = defaultMessages,
 }: HowToPlayModalProps) {
-  const t = DICTIONARIES[locale];
   const dialogRef = useRef<HTMLDialogElement>(null);
   // The cleanup-driven dialog.close() fires a close event we must ignore;
   // otherwise React StrictMode's mount → cleanup → remount cycle treats the
@@ -58,12 +57,11 @@ export function HowToPlayModal({
   return (
     <dialog
       ref={dialogRef}
-      lang={locale}
       onClose={handleClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose();
       }}
-      className="backdrop:bg-black/50 bg-transparent p-4 max-w-md w-full m-auto break-phrases"
+      className="backdrop:bg-black/50 bg-transparent p-4 max-w-md w-full m-auto"
     >
       <div className="bg-white dark:bg-slate-800 rounded-lg max-h-[85vh] overflow-y-auto p-6 relative text-gray-900 dark:text-gray-100">
         <button

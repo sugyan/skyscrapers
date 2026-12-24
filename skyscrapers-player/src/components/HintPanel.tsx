@@ -1,10 +1,10 @@
 import type { BoardCell } from "../state/types";
-import type { HintResult } from "../engine/types";
-import type { Dictionary } from "../i18n/en";
-import { useText } from "../i18n/locale";
+import type { HintReason, HintResult } from "../engine/types";
+import { useMessages } from "../messages/context";
+import type { Messages } from "../messages/default-messages";
 import { candidateDiffs, type CellCandidateDiff } from "../utils/hint";
 
-/** Why Hint gave no step: a kind, so that it is told in the language shown. */
+/** Why Hint gave no step: a kind, so that the messages shown can tell it. */
 export type HintProblem =
   /** An entry is wrong, so a step would be about a board that can't be solved. */
   | { kind: "mistakes" }
@@ -22,7 +22,7 @@ interface HintPanelProps {
   onClose: () => void;
 }
 
-function problemText(problem: HintProblem, t: Dictionary): string {
+function problemText(problem: HintProblem, t: Messages): string {
   switch (problem.kind) {
     case "mistakes":
       return t.hint.mistakes;
@@ -31,6 +31,13 @@ function problemText(problem: HintProblem, t: Dictionary): string {
     case "failed":
       return t.hint.failed(problem.message);
   }
+}
+
+function reasonText(reason: HintReason, t: Messages): string {
+  // Each text takes the reasons of its own kind, which is the kind it is
+  // looked up by, but the type of the lookup can't tell.
+  const tell = t.hint.reasons[reason.kind] as (reason: HintReason) => string;
+  return tell(reason);
 }
 
 function CandidateChips({ diff, n }: { diff: CellCandidateDiff; n: number }) {
@@ -79,7 +86,7 @@ export function HintPanel({
   onApply,
   onClose,
 }: HintPanelProps) {
-  const t = useText();
+  const t = useMessages();
   if (!hint && !error) return null;
 
   const btnClass =
@@ -131,8 +138,7 @@ export function HintPanel({
           <div className="font-semibold text-amber-900 dark:text-amber-200">
             {t.hint.techniques[hint.step.technique]}
           </div>
-          {/* Japanese has no italics: a browser would only slant its glyphs. */}
-          <div className="text-xs italic [&:lang(ja)]:not-italic text-amber-700/80 dark:text-amber-300/70 mb-1">
+          <div className="text-xs italic text-amber-700/80 dark:text-amber-300/70 mb-1">
             {t.hint.descriptions[hint.step.technique]}
           </div>
           <div className="text-amber-800 dark:text-amber-100">
@@ -145,7 +151,7 @@ export function HintPanel({
       </div>
 
       <p className="text-amber-700 dark:text-amber-200/90 mb-3">
-        {t.hint.reason(hint.step.reason)}
+        {reasonText(hint.step.reason, t)}
       </p>
 
       {autoFilledMemo && (

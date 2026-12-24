@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useText } from "../i18n/locale";
+import { useMessages } from "../messages/context";
 import { HighlightPill, HighlightPanel } from "./HighlightSelector";
 
 interface SkyscrapersToolsProps {
@@ -21,7 +21,7 @@ export function SkyscrapersTools({
   onHighlightChange,
   onFillCandidates,
 }: SkyscrapersToolsProps) {
-  const t = useText();
+  const t = useMessages();
   const [highlightOpen, setHighlightOpen] = useState(false);
   const pillRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);

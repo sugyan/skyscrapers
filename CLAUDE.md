@@ -159,15 +159,17 @@ leave out Hint, or both; Hint checks the board before it gives a step, so
 there is no Hint without Check. A new control goes in the group it belongs
 to, and `CommonControls` stays free of Skyscrapers' rules.
 
-The player speaks English and Japanese (`locale` on `<Player>`, `<PuzzleApp>`
-and `<HowToPlayModal>`). Every text it shows, accessible names included, is in
-a dictionary in `src/i18n/`, one for each language, and none is in a component.
-The English one gives the type, so a text the Japanese one lacks fails the type
-check. A text with values in it is a function that builds the whole sentence,
-as Japanese puts them in another order. State holds what happened, not the
-sentence about it (`HintProblem`), so that a text on screen changes with the
-language. The Rust solver sends data only, never text: a new technique or
-reason needs its texts in both dictionaries.
+Every text the player shows, accessible names included, is in
+`defaultMessages` (`src/messages/`), and none is in a component. They are in
+English, the only language in this repository: a host passes its own texts as
+`messages` to `<Player>`, `<PuzzleApp>` and `<HowToPlayModal>`, so a language is
+added in the host, never here. A text with values in it is a function that
+builds the whole sentence, as another language may put them in another order.
+State holds what happened, not the sentence about it (`HintProblem`), so that a
+text on screen changes with the messages. The Rust solver sends data only,
+never text: a new technique or reason needs its texts in `defaultMessages`. In
+the tests, `markedMessages` (`src/testing/`) finds a text that a component has
+of its own.
 
 On the board, a cell's fill says what it is (a given, the digit picked with
 Highlight, a hint, an error), and a ring says that it is selected. Highlight

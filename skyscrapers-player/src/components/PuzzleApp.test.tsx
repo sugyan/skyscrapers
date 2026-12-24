@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GenerateResult, SkyscrapersEngine } from "../engine/types";
-import type { Locale } from "../i18n/locale";
+import { markedMessages, unmarkedWords } from "../testing/marked-messages";
 import { PuzzleApp } from "./PuzzleApp";
 
 // Lets React know that the updates below are wrapped in act().
@@ -69,42 +69,31 @@ function pickDifficulty(value: string) {
   });
 }
 
-describe("locale", () => {
-  it("is that of the form, the player and How to Play", async () => {
+describe("messages", () => {
+  it("are every text of the form, the player and How to Play", async () => {
+    const expectNoOther = (shown: string) => {
+      expect(container.textContent).toContain(shown);
+      expect(unmarkedWords(container)).toEqual([]);
+    };
     render(
       <PuzzleApp
         engine={engineOf(() => Promise.resolve(GENERATED))}
-        locale="ja"
+        messages={markedMessages}
       />,
     );
-    const options = Array.from(
-      container.querySelectorAll("#difficulty-select option"),
-    ).map((option) => option.textContent);
-    expect(options).toEqual([
-      "指定なし",
-      "簡単",
-      "普通",
-      "難しい",
-      "激ムズ",
-      "極限",
-    ]);
-    await click("遊び方");
-    expect(container.querySelector("dialog")?.textContent).toContain(
-      "マスの埋め方",
-    );
-    await click("わかりました");
+    expectNoOther("⟦Size:⟧");
+    await click("⟦How to Play⟧");
+    expectNoOther("⟦Goal⟧");
+    await click("⟦Got it!⟧");
 
-    await click("問題を作る");
-    expect(container.querySelector("h1")?.textContent).toBe("Skyscrapers");
-    expect(container.textContent).toContain("簡単");
-    expect(container.textContent).toContain("シード：7");
+    await click("⟦Generate⟧");
+    expect(container.querySelector("h1")?.textContent).toBe("⟦Skyscrapers⟧");
+    expectNoOther("⟦Seed: 7⟧");
     await click("?");
-    expect(container.querySelector("dialog")?.textContent).toContain(
-      "マスの埋め方",
-    );
+    expectNoOther("⟦Goal⟧");
   });
 
-  it("is that of a failure on screen, whichever it was when it came", async () => {
+  it("tell a failure on screen anew when they change", async () => {
     // One engine for every render, as the app asks for.
     const engine = engineOf(() =>
       Promise.reject(
@@ -113,19 +102,18 @@ describe("locale", () => {
         ),
       ),
     );
-    const view = (locale: Locale) => (
-      <PuzzleApp engine={engine} locale={locale} />
-    );
-    render(view("en"));
+    const failure =
+      "Couldn't find a master puzzle for size 5 in 100 attempts. Try another seed, a different size, or a lower difficulty.";
+    render(<PuzzleApp engine={engine} />);
     pickDifficulty("master");
     await click("Generate");
-    expect(container.textContent).toContain(
-      "Couldn't find a master puzzle for size 5 in 100 attempts.",
+    expect(container.textContent).toContain(failure);
+
+    act(() =>
+      root.render(<PuzzleApp engine={engine} messages={markedMessages} />),
     );
-    act(() => root.render(view("ja")));
-    expect(container.textContent).toContain(
-      "5×5の「極限」の問題は、100回試しても見つかりませんでした。",
-    );
-    expect(container.textContent).toContain("前回のシード：7");
+    expect(container.textContent).toContain(`⟦${failure}⟧`);
+    expect(container.textContent).toContain("⟦Last seed: 7⟧");
+    expect(unmarkedWords(container)).toEqual([]);
   });
 });

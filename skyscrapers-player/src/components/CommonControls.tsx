@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { useText } from "../i18n/locale";
+import { useMessages } from "../messages/context";
 
 interface CommonControlsProps {
   canUndo: boolean;
@@ -78,7 +78,7 @@ function HintIcon() {
 }
 
 // Under 360 px the buttons move together, so that each keeps its label on one
-// line in either language.
+// line.
 const buttonBase =
   "flex flex-col items-center justify-center gap-0.5 h-14 px-1 min-[360px]:px-2 text-xs whitespace-nowrap border rounded-md cursor-pointer touch-manipulation select-none";
 const plainButton = `${buttonBase} min-w-14 border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed`;
@@ -106,7 +106,7 @@ function AssistButton({
   onClick: () => void;
   busy?: boolean;
 }) {
-  const t = useText();
+  const t = useMessages();
   const usedId = useId();
   return (
     <div className="relative">
@@ -163,7 +163,7 @@ export function CommonControls({
   checksUsed,
   hintsUsed,
 }: CommonControlsProps) {
-  const t = useText();
+  const t = useMessages();
   return (
     <div className="flex w-full max-w-md items-center justify-between gap-2 min-[360px]:gap-4">
       <div className="flex gap-2">

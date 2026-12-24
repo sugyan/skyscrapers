@@ -37,8 +37,6 @@ Under the grid come the number pad and the tools that go with it, Fill memo and 
 
 A host that ranks plays can leave Check and Hint out with `assist`: `"hint"`, the default, shows both, `"check"` only Check, and `"none"` neither. A control that is left out has no button. Hint checks the entries before it gives a step, and marks the wrong ones, so there is no Hint without Check. Leaving Hint out during a play hides the hint on screen, and drops an answer the engine gives after that.
 
-The player speaks English and Japanese. `locale` sets the language of every text it shows, hints included: `"en"`, the default, or `"ja"`. It can change during a play, which goes on as it was. `PuzzleApp` and `HowToPlayModal` below take it too, and the package exports `LOCALES`, the list of languages.
-
 Passing a different puzzle starts it from scratch: the board, undo history and completion are reset. An equal puzzle passed again as new objects keeps the player's progress.
 
 Optional callbacks:
@@ -67,6 +65,32 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 
 Replay it with the build of the player that recorded it, since another build's reducer may apply the same actions differently. Nothing is reported once the player is unmounted or hidden by an `<Activity>`, and an error a callback throws goes to `reportError` instead of stopping the game.
 
+### Texts and languages
+
+Every text the player shows comes from the `messages` prop: the controls, the dialogs, the hints and the names for screen readers. This package has them in English only, as `defaultMessages`. To show another language, or other words, pass your own texts in the same shape, which the type `Messages` describes. `PuzzleApp` and `HowToPlayModal` below take the prop too.
+
+```tsx
+import { defaultMessages, type Messages } from "skyscrapers-player";
+
+const french: Messages = {
+  ...defaultMessages, // English wherever there is no translation
+  newPuzzle: "Nouvelle grille",
+  hint: {
+    ...defaultMessages.hint,
+    confirmed: (value) => `confirmé = ${value}`,
+  },
+};
+
+<Player
+  puzzle={puzzle}
+  solution={solution}
+  engine={engine}
+  messages={french}
+/>;
+```
+
+A text with values in it is a function, which gets them as data and returns the whole sentence. A hint's reasoning has one for each kind of reason, in `hint.reasons`. The messages can change during a play, which goes on as it was, and what is on screen changes with them. The language of the page (`lang`) is yours to set.
+
 ### `PuzzleApp` — the whole app, not just the board
 
 If you want the full experience rather than just the grid, mount `<PuzzleApp>`: it wraps `<Player>` with the generation form (size / seed / difficulty), the seed footer, and the How to Play modal, and only needs an engine.
@@ -84,7 +108,7 @@ This is what `skyscrapers-web` renders, so any other host that mounts it gets th
 | `initialRequest`                   | A `{ n, seed, difficulty? }` to generate on first render. Only the first render's value is read. |
 | `onGenerated(n, seed, difficulty)` | Fired after the user generates from the form (not for `initialRequest`).                         |
 | `onCleared()`                      | Fired when the user leaves a puzzle via "New Puzzle".                                            |
-| `locale`                           | The language of the whole app, `"en"` (the default) or `"ja"`.                                   |
+| `messages`                         | Every text of the form, the player and How to Play. English by default.                          |
 
 `HowToPlayModal` is exported separately for hosts that want to surface the rules outside `PuzzleApp`.
 

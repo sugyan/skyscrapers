@@ -3,8 +3,7 @@ import { Player } from "./Player";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { DIFFICULTIES, type Difficulty } from "../engine/types";
 import type { SkyscrapersEngine } from "../engine/types";
-import type { Dictionary } from "../i18n/en";
-import { DICTIONARIES, type Locale } from "../i18n/locale";
+import { defaultMessages, type Messages } from "../messages/default-messages";
 import type { Puzzle } from "../state/types";
 
 /** A puzzle to generate: grid size, RNG seed, and an optional target difficulty. */
@@ -41,15 +40,15 @@ export interface PuzzleAppProps {
   /** Called when the user leaves a puzzle via "New Puzzle". */
   onCleared?: () => void;
   /**
-   * The language of the form, the player and How to Play: `"en"`, the default,
-   * or `"ja"`. It can change at any time, during a play as well.
+   * Every text of the form, the player and How to Play. English by default.
+   * They can change at any time, during a play as well.
    */
-  locale?: Locale;
+  messages?: Messages;
 }
 
 const SIZES = [4, 5, 6, 7, 8] as const;
 
-/** Why no puzzle came: a kind, so that it is told in the language shown. */
+/** Why no puzzle came: a kind, so that the messages shown can tell it. */
 type GenerateProblem =
   /** No puzzle had the difficulty asked for, in the attempts the engine made. */
   | {
@@ -74,7 +73,7 @@ function generateProblem(
   return { kind: "failed", message };
 }
 
-function problemText(problem: GenerateProblem, t: Dictionary): string {
+function problemText(problem: GenerateProblem, t: Messages): string {
   return problem.kind === "not-found"
     ? t.generate.notFound(problem.difficulty, problem.n, problem.attempts)
     : t.generate.failed(problem.message);
@@ -94,10 +93,8 @@ export function PuzzleApp({
   initialRequest,
   onGenerated,
   onCleared,
-  locale = "en",
+  messages: t = defaultMessages,
 }: PuzzleAppProps) {
-  const t = DICTIONARIES[locale];
-
   // Snapshot the initial request on the first render, via a lazy state
   // initializer that is never updated. This keeps the generation effect below
   // from re-firing if the host passes a freshly-built object on every render,
@@ -195,22 +192,19 @@ export function PuzzleApp({
           solution={current.solution}
           engine={engine}
           difficulty={lastDifficulty}
-          locale={locale}
+          messages={t}
           onNewPuzzle={handleNewPuzzle}
           onShowHowToPlay={() => setShowHowToPlay(true)}
         />
         {lastSeed && (
-          <p
-            lang={locale}
-            className="text-center text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-6"
-          >
+          <p className="text-center text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-6">
             {t.generate.seedOf(lastSeed)}
           </p>
         )}
         {showHowToPlay && (
           <HowToPlayModal
             onClose={() => setShowHowToPlay(false)}
-            locale={locale}
+            messages={t}
           />
         )}
       </>
@@ -218,10 +212,7 @@ export function PuzzleApp({
   }
 
   return (
-    <div
-      lang={locale}
-      className="flex flex-col items-center pt-10 px-5 break-phrases"
-    >
+    <div className="flex flex-col items-center pt-10 px-5">
       <h1 className="text-2xl font-bold mb-3">{t.title}</h1>
       <button
         onClick={() => setShowHowToPlay(true)}
@@ -230,10 +221,7 @@ export function PuzzleApp({
         {t.howToPlay}
       </button>
       {showHowToPlay && (
-        <HowToPlayModal
-          onClose={() => setShowHowToPlay(false)}
-          locale={locale}
-        />
+        <HowToPlayModal onClose={() => setShowHowToPlay(false)} messages={t} />
       )}
 
       <section className="mb-8 w-full max-w-sm">

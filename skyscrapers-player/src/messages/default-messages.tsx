@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
   CluePosition,
   Difficulty,
@@ -42,42 +43,22 @@ function actions(actions: readonly HintAction[]): string {
     .join(", ");
 }
 
-/** Why the solver took a step, in plain language. */
-function reason(reason: HintReason): string {
-  switch (reason.kind) {
-    case "single-candidate":
-      return `${cell(reason.row, reason.col)} has only one remaining candidate.`;
-    case "unique-in-line":
-      return `${reason.value} can only go in one cell of ${line(reason.line)}.`;
-    case "set-in-line":
-      return `In ${line(reason.line)}, the values {${reason.values.join(", ")}} are confined to ${cells(reason.cells)}.`;
-    case "fish-pattern":
-      return `Fish pattern on value ${reason.value}: candidates in ${lines(reason.base_lines)} are covered by ${lines(reason.cover_lines)}.`;
-    case "permutation-elimination":
-      return `Permutation reasoning on ${line(reason.line)} (${clue(reason.clue)}) rules out the eliminated candidates.`;
-    case "dual-clue-permutation-elimination":
-      return `Combining ${clue(reason.clue_a)} and ${clue(reason.clue_b)} on ${line(reason.line)} rules out the eliminated candidates.`;
-    case "xy-chain-elimination":
-      return `XY-Chain ${cells(reason.chain, " → ")} forces ${reason.eliminated_value} into one of its endpoints, eliminating it from cells seeing both ends.`;
-    case "als-xz-elimination":
-      return `ALS-XZ: groups {${cells(reason.als_a)}} and {${cells(reason.als_b)}} link through ${reason.rcc_value}, forcing ${reason.eliminated_value} into one of them — so ${reason.eliminated_value} is removed from cells seeing both.`;
-    case "forcing-chain-elimination":
-      return `Assuming ${reason.assumed_value} at ${cell(...reason.assumed_cell)} leads to a contradiction, so it can be eliminated.`;
-    case "initial-clue-constraint":
-      return `The ${clue(reason.clue)} forces this elimination from the start.`;
-    case "visibility-forcing":
-      return `Visibility analysis on ${line(reason.line)} (${clue(reason.clue)}) forces this constraint.`;
-  }
-}
+/** A text for each kind of reason, which gets a reason of that kind. */
+type ReasonMessages = {
+  [K in HintReason["kind"]]: (
+    reason: Extract<HintReason, { kind: K }>,
+  ) => string;
+};
 
 /**
- * Every text the player shows, in English. Its type is the shape of every
- * language's dictionary, so one that lacks a text fails the type check.
+ * Every text the player shows, in English, the only language in this package.
+ * A host shows another language, or other words, by passing its own texts in
+ * the same shape as `messages`.
  *
  * A text with values in it is a function that builds the whole sentence, since
  * another language may put them in another order.
  */
-export const en = {
+export const defaultMessages = {
   title: "Skyscrapers",
   difficulties: {
     easy: "Easy",
@@ -158,7 +139,31 @@ export const en = {
     } satisfies Record<Technique, string>,
     cell,
     actions,
-    reason,
+    /** Why the solver took a step, in plain language. */
+    reasons: {
+      "single-candidate": ({ row, col }) =>
+        `${cell(row, col)} has only one remaining candidate.`,
+      "unique-in-line": (reason) =>
+        `${reason.value} can only go in one cell of ${line(reason.line)}.`,
+      "set-in-line": (reason) =>
+        `In ${line(reason.line)}, the values {${reason.values.join(", ")}} are confined to ${cells(reason.cells)}.`,
+      "fish-pattern": (reason) =>
+        `Fish pattern on value ${reason.value}: candidates in ${lines(reason.base_lines)} are covered by ${lines(reason.cover_lines)}.`,
+      "permutation-elimination": (reason) =>
+        `Permutation reasoning on ${line(reason.line)} (${clue(reason.clue)}) rules out the eliminated candidates.`,
+      "dual-clue-permutation-elimination": (reason) =>
+        `Combining ${clue(reason.clue_a)} and ${clue(reason.clue_b)} on ${line(reason.line)} rules out the eliminated candidates.`,
+      "xy-chain-elimination": (reason) =>
+        `XY-Chain ${cells(reason.chain, " → ")} forces ${reason.eliminated_value} into one of its endpoints, eliminating it from cells seeing both ends.`,
+      "als-xz-elimination": (reason) =>
+        `ALS-XZ: groups {${cells(reason.als_a)}} and {${cells(reason.als_b)}} link through ${reason.rcc_value}, forcing ${reason.eliminated_value} into one of them — so ${reason.eliminated_value} is removed from cells seeing both.`,
+      "forcing-chain-elimination": (reason) =>
+        `Assuming ${reason.assumed_value} at ${cell(...reason.assumed_cell)} leads to a contradiction, so it can be eliminated.`,
+      "initial-clue-constraint": (reason) =>
+        `The ${clue(reason.clue)} forces this elimination from the start.`,
+      "visibility-forcing": (reason) =>
+        `Visibility analysis on ${line(reason.line)} (${clue(reason.clue)}) forces this constraint.`,
+    } satisfies ReasonMessages,
     /** Above the candidates that the solver sees in each cell of the step. */
     candidates: "Expected candidates",
     confirmed: (value: number) => `confirmed = ${value}`,
@@ -203,7 +208,7 @@ export const en = {
         Fill the grid so that each row and column contains every number from 1
         to <em>n</em> exactly once (where <em>n</em> is the grid size).
       </>
-    ),
+    ) as ReactNode,
     clues: "Clues",
     cluesText: (
       <>
@@ -212,7 +217,7 @@ export const en = {
         <strong>visible</strong> when looking along that row or column from that
         direction. A taller building hides all shorter buildings behind it.
       </>
-    ),
+    ) as ReactNode,
     example: "Example",
     exampleText: (
       <>
@@ -220,7 +225,7 @@ export const en = {
         <strong className="font-mono">[2, 1, 4, 3]</strong> from the left (clue
         = <strong>2</strong>):
       </>
-    ),
+    ) as ReactNode,
     /** What becomes of each building of the row, in order. */
     exampleBuildings: [
       <>
@@ -235,10 +240,11 @@ export const en = {
       <>
         <strong>3</strong> — hidden behind 4
       </>,
-    ],
+    ] as ReactNode[],
     exampleResult: "2 buildings are visible, matching the clue.",
     gotIt: "Got it!",
   },
 };
 
-export type Dictionary = typeof en;
+/** Every text the player shows, by the place that shows it. */
+export type Messages = typeof defaultMessages;

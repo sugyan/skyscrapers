@@ -2,7 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Locale } from "../i18n/locale";
+import type { Messages } from "../messages/default-messages";
+import { markedMessages, unmarkedWords } from "../testing/marked-messages";
 import { HowToPlayModal } from "./HowToPlayModal";
 
 // Lets React know that the updates below are wrapped in act().
@@ -41,12 +42,12 @@ function exampleBoard(): string[] {
 }
 
 describe("HowToPlayModal", () => {
-  function render(locale?: Locale) {
+  function render(messages?: Messages) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() =>
-      root.render(<HowToPlayModal onClose={() => {}} locale={locale} />),
+      root.render(<HowToPlayModal onClose={() => {}} messages={messages} />),
     );
   }
 
@@ -65,14 +66,22 @@ describe("HowToPlayModal", () => {
     ]);
   });
 
-  it.each([
-    [undefined, "How to Play", "2 — visible (first building)"],
-    ["ja", "遊び方", "2：見える（いちばん手前）"],
-  ] as const)("tells the rules in its locale (%s)", (locale, heading, item) => {
-    render(locale);
+  it("tells the rules in English unless the host passes its own texts", () => {
+    render();
     const dialog = container.querySelector("dialog");
-    expect(dialog?.getAttribute("lang")).toBe(locale ?? "en");
-    expect(dialog?.querySelector("h2")?.textContent).toBe(heading);
-    expect(dialog?.querySelector("li")?.textContent).toBe(item);
+    expect(dialog?.querySelector("h2")?.textContent).toBe("How to Play");
+    expect(dialog?.querySelector("li")?.textContent).toBe(
+      "2 — visible (first building)",
+    );
+  });
+
+  it("takes every text from the messages", () => {
+    render(markedMessages);
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.querySelector("h2")?.textContent).toBe("⟦How to Play⟧");
+    expect(dialog?.querySelector("li")?.textContent).toBe(
+      "⟦2 — visible (first building)⟧",
+    );
+    expect(unmarkedWords(container)).toEqual([]);
   });
 });

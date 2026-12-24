@@ -1,4 +1,4 @@
-import { useText } from "../i18n/locale";
+import { useMessages } from "../messages/context";
 import type { BoardCell } from "../state/types";
 
 interface NumberPadProps {
@@ -131,7 +131,7 @@ export function NumberPad({
   onToggleCandidate,
   onClearCandidates,
 }: NumberPadProps) {
-  const t = useText();
+  const t = useMessages();
   // Count how many of each digit are placed on the board
   const placedCounts = new Map<number, number>();
   for (let r = 0; r < n; r++) {

@@ -11,8 +11,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { HintResult, SkyscrapersEngine } from "../engine/types";
 // From the package's entry, as a host replays a play.
-import { createInitialState, gameReducer } from "../index";
+import { createInitialState, defaultMessages, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
+import { markedMessages, unmarkedWords } from "../testing/marked-messages";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player, type PlayerProps } from "./Player";
 
@@ -1131,9 +1132,9 @@ describe("assist", () => {
   });
 });
 
-describe("locale", () => {
+describe("messages", () => {
   const view = (
-    locale: PlayerProps["locale"],
+    messages: PlayerProps["messages"],
     hintEngine: SkyscrapersEngine = engine,
   ) => (
     <Player
@@ -1141,23 +1142,20 @@ describe("locale", () => {
       solution={SOLUTION_A}
       engine={hintEngine}
       difficulty="hard"
-      locale={locale}
+      messages={messages}
       onNewPuzzle={() => {}}
       onShowHowToPlay={() => {}}
     />
   );
 
-  function buttonNames(): string[] {
-    return Array.from(container.querySelectorAll("button"))
-      .map((b) => b.getAttribute("aria-label") ?? b.textContent)
-      .filter((name) => !/^[\d×]$/.test(name));
-  }
-
-  it("is English unless the host picks another", () => {
+  it("are English unless the host passes its own", () => {
     render(view(undefined));
-    expect(container.firstElementChild?.getAttribute("lang")).toBe("en");
     expect(container.textContent).toContain("Hard");
-    expect(buttonNames()).toEqual([
+    expect(
+      Array.from(container.querySelectorAll("button"))
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent)
+        .filter((name) => !/^[\d×]$/.test(name)),
+    ).toEqual([
       "How to Play",
       "New puzzle",
       "Clear candidates",
@@ -1170,62 +1168,63 @@ describe("locale", () => {
     ]);
   });
 
-  it('"ja" shows the player in Japanese', () => {
-    render(view("ja"));
-    expect(container.firstElementChild?.getAttribute("lang")).toBe("ja");
-    expect(container.textContent).toContain("難しい");
-    expect(buttonNames()).toEqual([
-      "遊び方",
-      "新しい問題",
-      "メモを消す",
-      "メモを埋める",
-      "ハイライトする数字を選ぶ",
-      "元に戻す",
-      "リセット",
-      "チェック",
-      "ヒント",
-    ]);
+  it("can change only some of the texts", () => {
+    render(view({ ...defaultMessages, newPuzzle: "Nouvelle grille" }));
+    expect(findButton("Nouvelle grille")).toBeDefined();
+    expect(findButton("Undo")).toBeDefined();
+  });
 
-    click("リセット");
-    expect(container.querySelector("dialog")?.textContent).toBe(
-      "リセットしますか？入力した数字とメモがすべて消えます。元に戻せません。キャンセルリセット",
-    );
-    click("キャンセル");
+  it("are every text the player shows", async () => {
+    const hints = deferredEngine();
+    const expectNoOther = (shown: string) => {
+      expect(container.textContent).toContain(shown);
+      expect(unmarkedWords(container)).toEqual([]);
+    };
+    render(view(markedMessages, hints.engine));
+    expectNoOther("⟦Hard⟧");
+
+    click("⟦Highlight⟧");
+    click("3");
+    expect(
+      container.querySelector('[aria-label="⟦Clear highlight⟧"]'),
+    ).not.toBeNull();
+    expectNoOther("3");
+
+    click("⟦Reset⟧");
+    expectNoOther("⟦Reset puzzle?⟧");
+    click("⟦Cancel⟧");
+
+    // A step, and each reason for there being none.
+    click("⟦Hint⟧");
+    await hints.resolve(placeHint(1, 1));
+    expectNoOther("⟦R2C2 has only one remaining candidate.⟧");
+    click("⟦Apply⟧");
+    click("⟦Hint⟧");
+    await hints.resolve(null);
+    expectNoOther("⟦No hint available.⟧");
+    click("⟦Hint⟧");
+    await hints.reject(new Error("engine error"));
+    expectNoOther("⟦Hint failed: engine error⟧");
+    enter(2, 2, 1);
+    click("⟦Hint⟧");
+    expectNoOther("⟦Fix incorrect entries first.⟧");
 
     fill(SOLUTION_A);
-    expect(container.textContent).toContain("クリア！");
+    expectNoOther("⟦Completed!⟧");
   });
 
-  it('"ja" explains a hint in Japanese', async () => {
-    const hints = deferredEngine();
-    render(view("ja", hints.engine));
-    click("ヒント");
-    await hints.resolve(placeHint(1, 1));
-    for (const text of [
-      "候補が1つ",
-      "2行2列に3を入れる",
-      "2行2列は、候補が1つしか残っていません。",
-      "ヒントを出すために、メモを自動で埋めました。",
-    ]) {
-      expect(container.textContent).toContain(text);
-    }
-    click("反映");
-    expect(values()[4]).toBe("3");
-  });
-
-  it("can change during a play, which goes on", async () => {
-    render(view("en"));
+  it("can change during a play, which goes on", () => {
+    render(view(undefined));
     enter(1, 1, 2);
     click("Hint");
     expect(container.textContent).toContain("Fix incorrect entries first.");
 
-    rerender(view("ja"));
+    rerender(view(markedMessages));
     expect(values()[4]).toBe("2");
     // What is on screen changes along with the rest.
-    expect(container.textContent).toContain(
-      "先に、間違っている数字を直してください。",
-    );
-    click("元に戻す");
+    expect(container.textContent).toContain("⟦Fix incorrect entries first.⟧");
+    expect(unmarkedWords(container)).toEqual([]);
+    click("⟦Undo⟧");
     expect(values()[4]).toBe("");
   });
 });
