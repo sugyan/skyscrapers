@@ -597,9 +597,10 @@ mod tests {
 
     #[test]
     fn hints_alone_finish_a_puzzle() {
-        // These clues settle col 2, (0,3) and row 1 before any technique
-        // runs. Hints have to place those cells too, and before the rest,
-        // which are naked singles only once those are on the board.
+        // Before any technique runs, these clues settle col 2, (0,3) and
+        // row 1, and those in turn settle (2,3) and (3,3). Hints have to
+        // place these ten cells too, and before the rest, which are naked
+        // singles only once these are on the board.
         let puzzle = build_puzzle_with_clues(4, &[], &[(2, 4), (3, 1)], &[], &[], &[(1, 4)]);
         let solution = [[3, 2, 1, 4], [4, 3, 2, 1], [1, 4, 3, 2], [2, 1, 4, 3]];
         let mut board = puzzle.board.clone();
@@ -641,5 +642,9 @@ mod tests {
                 assert_eq!(board.get(r, c), Some(value), "({r},{c})");
             }
         }
+
+        // A finished board has no hint left to give.
+        let after = LogicSolver.next_step_with_candidates(&puzzle, &board, Some(&marks));
+        assert_eq!(after, None);
     }
 }
