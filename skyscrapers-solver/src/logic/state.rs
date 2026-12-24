@@ -56,7 +56,8 @@ impl SolveState {
         // are not re-emitted as explicit `NakedSingles` Steps later — the
         // solve loop's NakedSingles pass skips already-assigned cells. In
         // the trace they're explained indirectly by the CluePruning
-        // elimination Steps that produced the singletons.
+        // elimination Steps that produced the singletons. Hints do have to
+        // place them, which `next_init_placement` takes care of.
         for idx in 0..n * n {
             if state.grid[idx].is_none() {
                 if let Some(v) = state.candidates[idx].singleton() {
