@@ -96,4 +96,23 @@ describe("PuzzleGrid", () => {
     after[r][c] = before[r][c];
     expect(after).toEqual(before);
   });
+
+  it("only shows the board without onCellClick", () => {
+    act(() => root.render(<PuzzleGrid puzzle={puzzle} board={board} />));
+
+    const cells = Array.from(
+      container.querySelectorAll("div.cell-size.border"),
+    );
+    expect(cells).toHaveLength(n * n);
+    expect(cells.slice(0, 2).map((cell) => cell.textContent)).toEqual([
+      "3",
+      "23",
+    ]);
+    // Nothing is selected, highlighted or wrong, and nothing looks clickable.
+    for (const cell of cells) {
+      expect(cell.classList).toContain("bg-board-bg");
+      expect(cell.classList).not.toContain("inset-ring-selected-ring");
+      expect(cell.classList).not.toContain("cursor-pointer");
+    }
+  });
 });
