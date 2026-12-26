@@ -39,6 +39,10 @@ export interface PuzzleAppProps {
   ) => void;
   /** Called when the user leaves a puzzle via "New Puzzle". */
   onCleared?: () => void;
+  /** Whether a completed board celebrates, as for `<Player>`. */
+  celebrate?: boolean;
+  /** Called when the user completes a puzzle, as for `<Player>`. */
+  onComplete?: () => void;
   /**
    * Every text of the form, the player and How to Play. English by default.
    * They can change at any time, during a play as well.
@@ -93,6 +97,8 @@ export function PuzzleApp({
   initialRequest,
   onGenerated,
   onCleared,
+  celebrate,
+  onComplete,
   messages: t = defaultMessages,
 }: PuzzleAppProps) {
   // Snapshot the initial request on the first render, via a lazy state
@@ -192,9 +198,11 @@ export function PuzzleApp({
           solution={current.solution}
           engine={engine}
           difficulty={lastDifficulty}
+          celebrate={celebrate}
           messages={t}
           onNewPuzzle={handleNewPuzzle}
           onShowHowToPlay={() => setShowHowToPlay(true)}
+          onComplete={onComplete}
         />
         {lastSeed && (
           <p className="text-center text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-6">

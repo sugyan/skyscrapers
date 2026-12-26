@@ -17,6 +17,8 @@ export interface PuzzleGridProps {
   errors?: ReadonlySet<string>;
   /** Whether to draw the board as a finished one. */
   completed?: boolean;
+  /** Whether a finished board celebrates by itself. True unless you say so. */
+  celebrate?: boolean;
   /** The hint whose cells and lines to mark. */
   hint?: HintResult | null;
   /** Called with a cell when it is clicked. Without it, cells take no clicks. */
@@ -36,6 +38,7 @@ export function PuzzleGrid({
   highlightValue = null,
   errors = NO_ERRORS,
   completed = false,
+  celebrate = true,
   hint = null,
   onCellClick,
 }: PuzzleGridProps) {
@@ -149,6 +152,7 @@ export function PuzzleGrid({
           sameCandidate={isSameCandidate}
           hasError={errors.has(`${r},${c}`)}
           completed={completed}
+          celebrate={celebrate}
           hintTarget={inHintCell}
           hintLine={inHintLine && !inHintCell}
           row={r}

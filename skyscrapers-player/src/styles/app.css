@@ -18,6 +18,7 @@
   --color-highlight-bg: #e4dafb;
   --color-hint-line-bg: #fef3c6;
   --color-error-bg: #fee2e2;
+  --color-completed-bg: #dcf7dc;
   --color-board-bg-dark: #1e293b;
   --color-board-border-dark: #475569;
   --color-given-bg-dark: #334155;
@@ -26,6 +27,7 @@
   --color-highlight-bg-dark: #3d3070;
   --color-hint-line-bg-dark: #46331f;
   --color-error-bg-dark: #451a1a;
+  --color-completed-bg-dark: #123d27;
 }
 
 @layer components {
@@ -79,9 +81,11 @@
   @media (prefers-reduced-motion: reduce) {
     .cell-rainbow {
       animation: none;
-      background-color: #d4f5d4;
-      /* Over the cell's own text utilities, which are in a later layer. */
-      color: var(--rainbow-ink) !important;
+      background-color: var(--color-completed-bg);
+
+      @variant dark {
+        background-color: var(--color-completed-bg-dark);
+      }
     }
   }
 

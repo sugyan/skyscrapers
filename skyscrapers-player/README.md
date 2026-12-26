@@ -37,6 +37,8 @@ Under the grid come the number pad and the tools that go with it, Fill memo and 
 
 A host that ranks plays can leave Check and Hint out with `assist`: `"hint"`, the default, shows both, `"check"` only Check, and `"none"` neither. A control that is left out has no button. Hint checks the entries before it gives a step, and marks the wrong ones, so there is no Hint without Check. Leaving Hint out during a play hides the hint on screen, and drops an answer the engine gives after that.
 
+A completed board celebrates: a wave of rainbow colors runs over its cells, and "Completed!" bounces. A host that has a celebration of its own, such as one for every kind of puzzle it offers, can turn this one off with `celebrate={false}`. The cells then turn green and nothing moves, and the host starts its own from `onComplete`.
+
 Passing a different puzzle starts it from scratch: the board, undo history and completion are reset. An equal puzzle passed again as new objects keeps the player's progress.
 
 Optional callbacks:
@@ -76,6 +78,8 @@ To show a replayed game, draw it with `PuzzleGrid`, the board that `Player` play
   completed={game.completed}
 />
 ```
+
+A finished board celebrates here too, and keeps still with `celebrate={false}`.
 
 ### Texts and languages
 
@@ -120,6 +124,8 @@ This is what `skyscrapers-web` renders, so any other host that mounts it gets th
 | `initialRequest`                   | A `{ n, seed, difficulty? }` to generate on first render. Only the first render's value is read. |
 | `onGenerated(n, seed, difficulty)` | Fired after the user generates from the form (not for `initialRequest`).                         |
 | `onCleared()`                      | Fired when the user leaves a puzzle via "New Puzzle".                                            |
+| `celebrate`                        | Whether a completed board celebrates, as for `Player`. It does by default.                       |
+| `onComplete()`                     | Fired when the user completes a puzzle, as for `Player`.                                         |
 | `messages`                         | Every text of the form, the player and How to Play. English by default.                          |
 
 `HowToPlayModal` is exported separately for hosts that want to surface the rules outside `PuzzleApp`.

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GenerateResult, SkyscrapersEngine } from "../engine/types";
 import { markedMessages, unmarkedWords } from "../testing/marked-messages";
-import { PuzzleApp } from "./PuzzleApp";
+import { PuzzleApp, type PuzzleAppProps } from "./PuzzleApp";
 
 // Lets React know that the updates below are wrapped in act().
 (
@@ -68,6 +68,46 @@ function pickDifficulty(value: string) {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
+
+// Opens the engine's puzzle, and fills it in.
+async function complete(props: Partial<PuzzleAppProps>) {
+  const engine = engineOf(() => Promise.resolve(GENERATED));
+  render(
+    <PuzzleApp
+      engine={engine}
+      initialRequest={{ n: 2, seed: 1n }}
+      {...props}
+    />,
+  );
+  await act(async () => {}); // The engine answers.
+  const cells = container.querySelectorAll<HTMLElement>(
+    "div.cell-size.cursor-pointer",
+  );
+  SOLUTION.flat().forEach((value, i) => {
+    act(() => cells[i].click());
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: `${value}` }));
+    });
+  });
+}
+
+describe("PuzzleApp", () => {
+  it("tells the host of a completion, and celebrates it unless told not to", async () => {
+    let completions = 0;
+    const onComplete = () => completions++;
+
+    await complete({ onComplete });
+    expect(completions).toBe(1);
+    expect(container.querySelectorAll(".cell-rainbow")).toHaveLength(4);
+
+    act(() => root.unmount());
+    container.remove();
+    await complete({ onComplete, celebrate: false });
+    expect(completions).toBe(2);
+    expect(container.textContent).toContain("Completed!");
+    expect(container.querySelectorAll(".cell-rainbow")).toHaveLength(0);
+  });
+});
 
 describe("messages", () => {
   it("are every text of the form, the player and How to Play", async () => {

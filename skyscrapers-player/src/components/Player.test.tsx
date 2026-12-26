@@ -321,6 +321,36 @@ describe("onComplete", () => {
   });
 });
 
+describe("celebrate", () => {
+  // Completes puzzle A, and returns the elements that move for that.
+  function moving(celebrate?: boolean): Element[] {
+    render(
+      <Player
+        puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+        solution={SOLUTION_A}
+        engine={engine}
+        celebrate={celebrate}
+      />,
+    );
+    fill(SOLUTION_A);
+    expect(completed()).toBe(true);
+    return Array.from(
+      container.querySelectorAll(".cell-rainbow, .animate-bounce"),
+    );
+  }
+
+  it("moves every cell and the message by default", () => {
+    expect(moving()).toHaveLength(9 + 1);
+  });
+
+  it("moves nothing when it is off, and turns the cells green", () => {
+    expect(moving(false)).toEqual([]);
+    for (const cell of cells()) {
+      expect(cell.classList).toContain("bg-completed-bg");
+    }
+  });
+});
+
 describe("onAction and onHintRequest", () => {
   // Renders puzzle A and collects what the player reports, in order.
   function setup(hintEngine: SkyscrapersEngine = engine) {
