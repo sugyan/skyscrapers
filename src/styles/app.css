@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+/*
+ * When this package is consumed via a `file:` symlink (or installed from the
+ * dist branch), the player's TSX files live under the consumer's
+ * `node_modules/skyscrapers-player/`, which Tailwind v4 ignores by default.
+ * `@source` follows symlinks back to this package's own `src/`, so consumers
+ * don't need to configure Tailwind to pick up the player's classes.
+ */
+@source "../**/*.{ts,tsx}";
+
+@theme {
+  --color-board-bg: #f8f9fb;
+  --color-board-border: #9ca3af;
+  --color-given-bg: #e5e7eb;
+  --color-selected-ring: #155dfc;
+  --color-highlight: #7a4fd0;
+  --color-highlight-bg: #e4dafb;
+  --color-hint-line-bg: #fef3c6;
+  --color-error-bg: #fee2e2;
+  --color-completed-bg: #dcf7dc;
+  --color-board-bg-dark: #1e293b;
+  --color-board-border-dark: #475569;
+  --color-given-bg-dark: #334155;
+  --color-selected-ring-dark: #8ec5ff;
+  --color-highlight-dark: #b79af5;
+  --color-highlight-bg-dark: #3d3070;
+  --color-hint-line-bg-dark: #46331f;
+  --color-error-bg-dark: #451a1a;
+  --color-completed-bg-dark: #123d27;
+}
+
+@layer components {
+  .cell-size {
+    width: min(60px, calc((100vw - 48px) / var(--grid-cols, 9)));
+    height: min(60px, calc((100vw - 48px) / var(--grid-cols, 9)));
+  }
+
+  .text-candidate {
+    font-size: min(11px, calc((100vw - 48px) / var(--grid-cols, 9) / 4.5));
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  /*
+   * These pastels are the same in both themes, so their digits are too. The
+   * keyframes set that color: until the wave reaches a cell, it has no fill
+   * yet and keeps the theme's own.
+   */
+  .cell-rainbow {
+    animation: rainbow 1.5s ease-in-out infinite;
+    animation-delay: var(--rainbow-delay, 0s);
+  }
+
+  @keyframes rainbow {
+    0% {
+      background-color: #ffd0d8;
+      color: var(--rainbow-ink);
+    }
+    16% {
+      background-color: #ffe0be;
+    }
+    33% {
+      background-color: #fff2a8;
+    }
+    50% {
+      background-color: #b8eab8;
+    }
+    66% {
+      background-color: #b8daff;
+    }
+    83% {
+      background-color: #e4b8ff;
+    }
+    100% {
+      background-color: #ffd0d8;
+      color: var(--rainbow-ink);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cell-rainbow {
+      animation: none;
+      background-color: var(--color-completed-bg);
+
+      @variant dark {
+        background-color: var(--color-completed-bg-dark);
+      }
+    }
+  }
+
+  @media (min-width: 768px) {
+    .cell-size {
+      width: 60px;
+      height: 60px;
+    }
+
+    .text-candidate {
+      font-size: 11px;
+    }
+  }
+}
