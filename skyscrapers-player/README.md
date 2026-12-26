@@ -67,6 +67,18 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 
 Replay it with the build of the player that recorded it, since another build's reducer may apply the same actions differently. Nothing is reported once the player is unmounted or hidden by an `<Activity>`, and an error a callback throws goes to `reportError` instead of stopping the game.
 
+To show a replayed game, draw it with `PuzzleGrid`, the board that `Player` plays on. Without `onCellClick` it only shows the board: it takes no clicks, and doesn't look as if it did.
+
+```tsx
+<PuzzleGrid
+  puzzle={game.puzzle}
+  board={game.board}
+  selectedCell={game.selectedCell}
+  errors={game.errors}
+  completed={game.completed}
+/>
+```
+
 ### `PuzzleApp` — the whole app, not just the board
 
 If you want the full experience rather than just the grid, mount `<PuzzleApp>`: it wraps `<Player>` with the generation form (size / seed / difficulty), the seed footer, and the How to Play modal, and only needs an engine.

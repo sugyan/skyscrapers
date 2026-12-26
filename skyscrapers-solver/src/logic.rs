@@ -13,7 +13,7 @@ mod techniques;
 use skyscrapers_core::{Puzzle, Solution};
 
 use crate::Solver;
-use difficulty::{Action, Difficulty, Step, Technique};
+use difficulty::{Action, Difficulty, Reason, Step, Technique};
 use state::SolveState;
 use techniques::{TechniqueResult, apply_next_technique};
 
@@ -169,22 +169,24 @@ impl LogicSolver {
 
         let mut state = SolveState::new(&hint_puzzle)?;
 
-        // Walk init-time CluePruning steps first, then drive the solve loop.
-        // For each produced step, skip it if every action is already
-        // absorbed by the user's pencil marks; the state has still been
-        // mutated, so the next call will pick up where we left off. Move
-        // init_steps out into a queue so absorbed entries can be popped
-        // one at a time without dropping the rest.
-        let mut init_steps = std::mem::take(&mut state.init_steps).into_iter();
-        loop {
-            if let Some(step) = init_steps.next() {
-                if !is_step_absorbed(&step, board, user_candidates) {
-                    let candidates = state.candidates_snapshot();
-                    return Some((step, candidates));
-                }
-                continue;
+        // Walk init-time CluePruning steps first, then place the cells they
+        // settled, then drive the solve loop. For each produced step, skip
+        // it if every action is already absorbed by the user's pencil marks;
+        // the state has still been mutated, so the next call will pick up
+        // where we left off.
+        for step in std::mem::take(&mut state.init_steps) {
+            if !is_step_absorbed(&step, board, user_candidates) {
+                let candidates = state.candidates_snapshot();
+                return Some((step, candidates));
             }
+        }
 
+        if let Some(step) = next_init_placement(&state, board) {
+            let candidates = state.candidates_snapshot();
+            return Some((step, candidates));
+        }
+
+        loop {
             match apply_next_technique(&mut state) {
                 TechniqueResult::Progress(step) => {
                     if is_step_absorbed(&step, board, user_candidates) {
@@ -197,6 +199,31 @@ impl LogicSolver {
             }
         }
     }
+}
+
+/// The first cell that is still open on `board` but that [`SolveState::new`]
+/// has already assigned, as a step that places it.
+///
+/// `new` assigns the cells that CluePruning leaves with one candidate without
+/// recording a step, and the solve loop skips assigned cells, so no technique
+/// would ever offer them. It assigns them in this same order, and one may rest
+/// on another before it: by the time a cell comes up here, the user has the
+/// earlier ones on the board and sees one candidate left.
+///
+/// Only meaningful on a `state` that no technique has been applied to yet.
+fn next_init_placement(state: &SolveState, board: &skyscrapers_core::Board) -> Option<Step> {
+    for row in 0..state.n {
+        for col in 0..state.n {
+            if let (Some(value), None) = (state.grid[state.idx(row, col)], board.get(row, col)) {
+                return Some(Step {
+                    technique: Technique::NakedSingles,
+                    actions: vec![Action::Place { row, col, value }],
+                    reason: Reason::SingleCandidate { row, col },
+                });
+            }
+        }
+    }
+    None
 }
 
 /// True iff every action in `step` is already reflected by the user's state.
@@ -522,8 +549,8 @@ mod tests {
         // into the strictly ascending sequence 1..=5. Once the user has
         // pencilled in those exact candidates for Row 0, the CluePruning
         // step's eliminations are all "absorbed" — calling the hint API
-        // again should look past this absorbed init step and either
-        // surface a different step or return None when nothing's left.
+        // again should look past this absorbed init step and place the
+        // first of the cells it left with one candidate.
         let board = Board::new_empty(5);
         let mut clues = Clues::new_all_none(5);
         clues.set_left(0, Some(5));
@@ -550,15 +577,74 @@ mod tests {
             })
             .collect();
 
-        let step = LogicSolver
+        let (step, _) = LogicSolver
             .next_step_with_candidates(&puzzle, &board, Some(&user_candidates))
-            .map(|(s, _)| s);
+            .unwrap();
 
-        // The absorbed CluePruning step is gone. Whatever the next
-        // emitted step is (if any), it must NOT be the same
-        // InitialClueConstraint we just absorbed.
-        if let Some(step) = step {
-            assert_ne!(step.technique, Technique::CluePruning);
+        assert_eq!(
+            step,
+            Step {
+                technique: Technique::NakedSingles,
+                actions: vec![Action::Place {
+                    row: 0,
+                    col: 0,
+                    value: 1,
+                }],
+                reason: Reason::SingleCandidate { row: 0, col: 0 },
+            }
+        );
+    }
+
+    #[test]
+    fn hints_alone_finish_a_puzzle() {
+        // Before any technique runs, these clues settle col 2, (0,3) and
+        // row 1, and those in turn settle (2,3) and (3,3). Hints have to
+        // place these ten cells too, and before the rest, which are naked
+        // singles only once these are on the board.
+        let puzzle = build_puzzle_with_clues(4, &[], &[(2, 4), (3, 1)], &[], &[], &[(1, 4)]);
+        let solution = [[3, 2, 1, 4], [4, 3, 2, 1], [1, 4, 3, 2], [2, 1, 4, 3]];
+        let mut board = puzzle.board.clone();
+        let mut marks = vec![vec![vec![1, 2, 3, 4]; 4]; 4];
+
+        // Each hint places a value or takes out a mark, so this many are
+        // enough.
+        for _ in 0..4 * 4 * 4 {
+            if (0..4).all(|r| (0..4).all(|c| board.get(r, c).is_some())) {
+                break;
+            }
+            // Like the web app, leave out the marks that a placed value in
+            // the same row or column rules out.
+            for (r, row) in marks.iter_mut().enumerate() {
+                for (c, cell) in row.iter_mut().enumerate() {
+                    cell.retain(|&v| {
+                        (0..4).all(|i| board.get(r, i) != Some(v) && board.get(i, c) != Some(v))
+                    });
+                }
+            }
+            let (step, _) = LogicSolver
+                .next_step_with_candidates(&puzzle, &board, Some(&marks))
+                .expect("there should be a hint while a cell is open");
+            if let Reason::SingleCandidate { row, col } = step.reason {
+                assert_eq!(marks[row][col].len(), 1, "marks at ({row},{col})");
+            }
+            for action in step.actions {
+                match action {
+                    Action::Place { row, col, value } => board.set(row, col, Some(value)),
+                    Action::Eliminate { row, col, value } => {
+                        marks[row][col].retain(|&v| v != value);
+                    }
+                }
+            }
         }
+
+        for (r, row) in solution.iter().enumerate() {
+            for (c, &value) in row.iter().enumerate() {
+                assert_eq!(board.get(r, c), Some(value), "({r},{c})");
+            }
+        }
+
+        // A finished board has no hint left to give.
+        let after = LogicSolver.next_step_with_candidates(&puzzle, &board, Some(&marks));
+        assert_eq!(after, None);
     }
 }

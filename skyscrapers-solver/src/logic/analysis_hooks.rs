@@ -9,7 +9,9 @@
 //!
 //! Limitation: `CluePruning` runs once during `SolveState::new` and is not
 //! routed through the dispatch loop, so disabling it via this module has no
-//! effect. All other techniques in `Technique` are honored.
+//! effect. All other techniques in `Technique` are honored, except that hints
+//! offer the cells settled during `new` as `NakedSingles` even when that is
+//! disabled.
 
 #[cfg(feature = "analysis-hooks")]
 use super::difficulty::Technique;
