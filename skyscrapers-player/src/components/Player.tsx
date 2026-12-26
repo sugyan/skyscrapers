@@ -624,13 +624,14 @@ function PuzzleSession({
         )}
       </div>
       {/* When nothing is to move, it goes into the gap under the header, so
-          that the board stays where it is. */}
+          that the board stays where it is. It is smaller there, and a darker
+          green keeps it easy to read. */}
       {state.completed && (
         <p
-          className={`text-green-600 dark:text-green-400 font-bold ${
+          className={`dark:text-green-400 font-bold ${
             celebrate
-              ? "text-xl mb-3 animate-bounce motion-reduce:animate-none"
-              : "text-base leading-5 -mt-5"
+              ? "text-green-600 text-xl mb-3 animate-bounce motion-reduce:animate-none"
+              : "text-green-700 text-base leading-5 -mt-5"
           }`}
         >
           Completed!
