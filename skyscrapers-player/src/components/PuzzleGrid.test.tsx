@@ -115,4 +115,22 @@ describe("PuzzleGrid", () => {
       expect(cell.classList).not.toContain("cursor-pointer");
     }
   });
+
+  it("celebrates a finished board unless told not to", () => {
+    const show = (celebrate?: boolean) => {
+      act(() =>
+        root.render(
+          <PuzzleGrid
+            puzzle={puzzle}
+            board={board}
+            completed
+            celebrate={celebrate}
+          />,
+        ),
+      );
+      return container.querySelectorAll(".cell-rainbow").length;
+    };
+    expect(show()).toBe(n * n);
+    expect(show(false)).toBe(0);
+  });
 });

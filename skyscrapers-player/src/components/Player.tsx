@@ -57,6 +57,13 @@ export interface PlayerProps {
    * answer the engine gives after that.
    */
   assist?: "none" | "check" | "hint";
+  /**
+   * Whether a completed board celebrates, as it does by default: a wave of
+   * rainbow colors runs over its cells, and "Completed!" bounces. With
+   * `false` its cells turn green and nothing moves, for a host that has a
+   * celebration of its own, which it can start from `onComplete`.
+   */
+  celebrate?: boolean;
   onNewPuzzle?: () => void;
   onShowHowToPlay?: () => void;
   /**
@@ -179,6 +186,7 @@ function PuzzleSession({
   engine,
   difficulty,
   assist = "hint",
+  celebrate = true,
   onNewPuzzle,
   onShowHowToPlay,
   onComplete,
@@ -615,8 +623,17 @@ function PuzzleSession({
           </button>
         )}
       </div>
+      {/* When nothing is to move, it goes into the gap under the header, so
+          that the board stays where it is. It is smaller there, and a darker
+          green keeps it easy to read. */}
       {state.completed && (
-        <p className="text-green-600 dark:text-green-400 font-bold text-xl mb-3 animate-bounce motion-reduce:animate-none">
+        <p
+          className={`dark:text-green-400 font-bold ${
+            celebrate
+              ? "text-green-600 text-xl mb-3 animate-bounce motion-reduce:animate-none"
+              : "text-green-700 text-base leading-5 -mt-5"
+          }`}
+        >
           Completed!
         </p>
       )}
@@ -627,6 +644,7 @@ function PuzzleSession({
         highlightValue={filterValue}
         errors={state.errors}
         completed={state.completed}
+        celebrate={celebrate}
         hint={shownHint}
         onCellClick={(row, col) => {
           const cell = state.board[row][col];
