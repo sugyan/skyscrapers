@@ -81,6 +81,32 @@ To show a replayed game, draw it with `PuzzleGrid`, the board that `Player` play
 
 A finished board celebrates here too, and keeps still with `celebrate={false}`.
 
+### Texts and languages
+
+Every text the player shows comes from the `messages` prop: the controls, the dialogs, the hints and the names for screen readers. This package has them in English only, as `defaultMessages`. To show another language, or other words, pass your own texts in the same shape, which the type `Messages` describes. `PuzzleApp` and `HowToPlayModal` below take the prop too.
+
+```tsx
+import { defaultMessages, type Messages } from "skyscrapers-player";
+
+const french: Messages = {
+  ...defaultMessages, // English wherever there is no translation
+  newPuzzle: "Nouvelle grille",
+  hint: {
+    ...defaultMessages.hint,
+    confirmed: (value) => `confirmé = ${value}`,
+  },
+};
+
+<Player
+  puzzle={puzzle}
+  solution={solution}
+  engine={engine}
+  messages={french}
+/>;
+```
+
+A text with values in it is a function, which gets them as data and returns the whole sentence. A hint's reasoning has one for each kind of reason, in `hint.reasons`. The messages can change during a play, which goes on as it was, and what is on screen changes with them. The language of the page (`lang`) is yours to set.
+
 ### `PuzzleApp` — the whole app, not just the board
 
 If you want the full experience rather than just the grid, mount `<PuzzleApp>`: it wraps `<Player>` with the generation form (size / seed / difficulty), the seed footer, and the How to Play modal, and only needs an engine.
@@ -100,6 +126,7 @@ This is what `skyscrapers-web` renders, so any other host that mounts it gets th
 | `onCleared()`                      | Fired when the user leaves a puzzle via "New Puzzle".                                            |
 | `celebrate`                        | Whether a completed board celebrates, as for `Player`. It does by default.                       |
 | `onComplete()`                     | Fired when the user completes a puzzle, as for `Player`.                                         |
+| `messages`                         | Every text of the form, the player and How to Play. English by default.                          |
 
 `HowToPlayModal` is exported separately for hosts that want to surface the rules outside `PuzzleApp`.
 

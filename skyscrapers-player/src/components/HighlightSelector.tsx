@@ -1,3 +1,4 @@
+import { useMessages } from "../messages/context";
 import { HIGHLIGHT_FILL, HIGHLIGHT_INK } from "../utils/highlight";
 
 interface HighlightPillProps {
@@ -62,6 +63,7 @@ export function HighlightPill({
   open,
   onToggle,
 }: HighlightPillProps) {
+  const t = useMessages();
   return (
     <button
       type="button"
@@ -69,9 +71,9 @@ export function HighlightPill({
       onClick={onToggle}
       aria-expanded={open}
       aria-label={
-        active
-          ? `Highlighting ${value}. Change highlight`
-          : "Highlight a number"
+        value !== null
+          ? t.controls.highlighting(value)
+          : t.controls.highlightNumber
       }
     >
       {active ? (
@@ -81,7 +83,7 @@ export function HighlightPill({
           {value}
         </span>
       ) : (
-        <span>Highlight</span>
+        <span>{t.controls.highlight}</span>
       )}
     </button>
   );
@@ -99,11 +101,12 @@ export function HighlightPanel({
   onSelect,
   onClear,
 }: HighlightPanelProps) {
+  const t = useMessages();
   const active = value !== null;
   return (
     <div
       role="group"
-      aria-label="Highlight a number"
+      aria-label={t.controls.highlightNumber}
       className="flex flex-wrap justify-center gap-1.5 rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-2"
     >
       {Array.from({ length: n }, (_, i) => {
@@ -126,7 +129,7 @@ export function HighlightPanel({
         className={`${chipBase} flex items-center justify-center ${active ? `${chipDefault} text-red-600 dark:text-red-400` : "border-gray-300 dark:border-slate-700 text-gray-300 dark:text-slate-600 cursor-not-allowed"}`}
         onClick={onClear}
         disabled={!active}
-        aria-label="Clear highlight"
+        aria-label={t.controls.clearHighlight}
       >
         <ClearIcon />
       </button>

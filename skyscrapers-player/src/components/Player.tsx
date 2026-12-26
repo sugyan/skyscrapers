@@ -12,6 +12,8 @@ import type {
   HintResult,
   SkyscrapersEngine,
 } from "../engine/types";
+import { MessagesContext, useMessages } from "../messages/context";
+import { defaultMessages, type Messages } from "../messages/default-messages";
 import { createInitialState, gameReducer } from "../state/reducer";
 import { relevantCells } from "../utils/hint";
 import {
@@ -23,7 +25,7 @@ import { PuzzleGrid } from "./PuzzleGrid";
 import { NumberPad } from "./NumberPad";
 import { SkyscrapersTools } from "./SkyscrapersTools";
 import { CommonControls } from "./CommonControls";
-import { HintPanel } from "./HintPanel";
+import { HintPanel, type HintProblem } from "./HintPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const DOUBLE_TAP_MS = 350;
@@ -46,6 +48,11 @@ export interface PlayerProps {
   solution: number[][];
   engine: SkyscrapersEngine;
   difficulty?: Difficulty | null;
+  /**
+   * Every text the player shows, hints and accessible names included. English
+   * by default. They can change during a play, which goes on as it was.
+   */
+  messages?: Messages;
   /**
    * The help the player may ask for, which uses the solution: `"hint"`, the
    * default, shows Check and Hint, `"check"` only Check, and `"none"`
@@ -105,9 +112,11 @@ export interface PlayerProps {
  * built from the puzzle's content rather than its object identity, so a host
  * that rebuilds an equal puzzle on every render keeps the player's progress.
  */
-export function Player(props: PlayerProps) {
+export function Player({ messages = defaultMessages, ...props }: PlayerProps) {
   return (
-    <PuzzleSession key={puzzleKey(props.puzzle, props.solution)} {...props} />
+    <MessagesContext value={messages}>
+      <PuzzleSession key={puzzleKey(props.puzzle, props.solution)} {...props} />
+    </MessagesContext>
   );
 }
 
@@ -192,7 +201,8 @@ function PuzzleSession({
   onComplete,
   onAction,
   onHintRequest,
-}: PlayerProps) {
+}: Omit<PlayerProps, "messages">) {
+  const t = useMessages();
   const [state, reducerDispatch] = useReducer(
     gameReducer,
     { puzzle, solution },
@@ -245,7 +255,7 @@ function PuzzleSession({
   const allowHint = assist === "hint";
 
   const [hint, setHint] = useState<HintResult | null>(null);
-  const [hintError, setHintError] = useState<string | null>(null);
+  const [hintError, setHintError] = useState<HintProblem | null>(null);
   const [hintAutoFilledMemo, setHintAutoFilledMemo] = useState(false);
   const [pendingHint, setPendingHint] = useState<PendingHint | null>(null);
   const [filterValue, setFilterValue] = useState<number | null>(null);
@@ -353,7 +363,7 @@ function PuzzleSession({
       setPendingHint(null);
       rawDispatch({ type: "CHECK" });
       setHint(null);
-      setHintError("Fix incorrect entries first.");
+      setHintError({ kind: "mistakes" });
       setHintAutoFilledMemo(false);
       return;
     }
@@ -387,12 +397,15 @@ function PuzzleSession({
     selectionChangedRef.current = false;
     setPendingHint({ board: filledBoard, autoFilled });
     let result: HintResult | null = null;
-    let error: string | null = null;
+    let error: HintProblem | null = null;
     try {
       result = await engine.requestHint(puzzle, filledBoard);
-      if (result === null) error = "No hint available.";
+      if (result === null) error = { kind: "none" };
     } catch (e) {
-      error = `Hint failed: ${e instanceof Error ? e.message : String(e)}`;
+      error = {
+        kind: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      };
     } finally {
       // Answered, one way or another: Hint stops looking busy, unless a newer
       // request is pending.
@@ -598,29 +611,34 @@ function PuzzleSession({
         }
       }}
     >
-      <div className="flex items-center gap-3 mb-5 w-full max-w-md">
-        <h1 className="text-2xl font-bold">Skyscrapers</h1>
+      {/* A narrow phone has no room for all of this in one row. "New puzzle"
+          breaks at its space then. A label in a language without spaces goes
+          to a second row whole instead of breaking inside a word. */}
+      <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 mb-5 w-full max-w-md break-keep">
+        <h1 className="text-2xl font-bold">{t.title}</h1>
         {difficulty && (
-          <span className="text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 capitalize">
-            {difficulty}
+          <span className="text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">
+            {t.difficulties[difficulty]}
           </span>
         )}
         {onShowHowToPlay && (
           <button
             onClick={onShowHowToPlay}
             className="w-7 h-7 rounded-full border border-gray-400 dark:border-slate-500 text-sm font-bold text-gray-500 dark:text-gray-400 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700"
-            aria-label="How to Play"
+            aria-label={t.howToPlay}
           >
             ?
           </button>
         )}
         {onNewPuzzle && (
-          <button
-            onClick={onNewPuzzle}
-            className="ml-auto text-sm text-blue-600 dark:text-blue-400 underline cursor-pointer hover:text-blue-800 dark:hover:text-blue-300"
-          >
-            New puzzle
-          </button>
+          <div className="grow basis-[min-content] text-right">
+            <button
+              onClick={onNewPuzzle}
+              className="text-sm text-blue-600 dark:text-blue-400 underline cursor-pointer hover:text-blue-800 dark:hover:text-blue-300"
+            >
+              {t.newPuzzle}
+            </button>
+          </div>
         )}
       </div>
       {/* When nothing is to move, it goes into the gap under the header, so
@@ -634,7 +652,7 @@ function PuzzleSession({
               : "text-green-700 text-base leading-5 -mt-5"
           }`}
         >
-          Completed!
+          {t.completed}
         </p>
       )}
       <PuzzleGrid
@@ -744,9 +762,10 @@ function PuzzleSession({
       />
       {confirmReset && (
         <ConfirmDialog
-          title="Reset puzzle?"
-          message="All entries and memo marks will be cleared. This cannot be undone."
-          confirmLabel="Reset"
+          title={t.controls.resetTitle}
+          message={t.controls.resetMessage}
+          confirmLabel={t.controls.reset}
+          cancelLabel={t.cancel}
           destructive
           onConfirm={() => {
             dispatch({ type: "RESET" });

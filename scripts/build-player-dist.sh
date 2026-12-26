@@ -57,9 +57,10 @@ fi
 
 # ─── Assemble the tree ────────────────────────────────────────────────────
 
-# Player source — strip tests; consumers don't need them.
+# Player source — strip tests and their helpers; consumers don't need them.
 cp -r "$PLAYER_DIR/src" "$OUT_DIR/src"
 find "$OUT_DIR/src" \( -name "*.test.ts" -o -name "*.test.tsx" \) -delete
+rm -r "$OUT_DIR/src/testing"
 
 # Pre-built Tailwind output.
 cp -r "$PLAYER_DIR/dist" "$OUT_DIR/dist"

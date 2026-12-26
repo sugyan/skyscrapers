@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import type { Messages } from "../messages/default-messages";
+import { markedMessages, unmarkedWords } from "../testing/marked-messages";
 import { HowToPlayModal } from "./HowToPlayModal";
 
 // Lets React know that the updates below are wrapped in act().
@@ -40,11 +42,17 @@ function exampleBoard(): string[] {
 }
 
 describe("HowToPlayModal", () => {
-  it("shows the clues of its example grid", () => {
+  function render(messages?: Messages) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => root.render(<HowToPlayModal onClose={() => {}} />));
+    act(() =>
+      root.render(<HowToPlayModal onClose={() => {}} messages={messages} />),
+    );
+  }
+
+  it("shows the clues of its example grid", () => {
+    render();
 
     // From the top, the 4 heading the first column hides the rest; from the
     // left, the third row rises all the way.
@@ -56,5 +64,24 @@ describe("HowToPlayModal", () => {
       "2 3 4 1 2 2",
       ". 2 1 3 2 .",
     ]);
+  });
+
+  it("tells the rules in English unless the host passes its own texts", () => {
+    render();
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.querySelector("h2")?.textContent).toBe("How to Play");
+    expect(dialog?.querySelector("li")?.textContent).toBe(
+      "2 — visible (first building)",
+    );
+  });
+
+  it("takes every text from the messages", () => {
+    render(markedMessages);
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.querySelector("h2")?.textContent).toBe("⟦How to Play⟧");
+    expect(dialog?.querySelector("li")?.textContent).toBe(
+      "⟦2 — visible (first building)⟧",
+    );
+    expect(unmarkedWords(container)).toEqual([]);
   });
 });

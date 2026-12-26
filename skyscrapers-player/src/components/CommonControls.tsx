@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { useMessages } from "../messages/context";
 
 interface CommonControlsProps {
   canUndo: boolean;
@@ -76,12 +77,14 @@ function HintIcon() {
   );
 }
 
+// Under 360 px the buttons move together, so that each keeps its label on one
+// line.
 const buttonBase =
-  "flex flex-col items-center justify-center gap-0.5 h-14 px-2 text-xs border rounded-md cursor-pointer touch-manipulation select-none";
+  "flex flex-col items-center justify-center gap-0.5 h-14 px-1 min-[360px]:px-2 text-xs whitespace-nowrap border rounded-md cursor-pointer touch-manipulation select-none";
 const plainButton = `${buttonBase} min-w-14 border-gray-400 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed`;
 // Busy rather than disabled: disabling the focused button would drop
 // keyboard focus, and an answer that never comes would lock it.
-const assistButton = `${buttonBase} min-w-18 font-semibold border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/50 aria-busy:opacity-50 aria-busy:cursor-progress`;
+const assistButton = `${buttonBase} min-w-16 min-[360px]:min-w-18 font-semibold border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/50 aria-busy:opacity-50 aria-busy:cursor-progress`;
 
 /**
  * Check or Hint, with how many times it was used in this play.
@@ -103,6 +106,7 @@ function AssistButton({
   onClick: () => void;
   busy?: boolean;
 }) {
+  const t = useMessages();
   const usedId = useId();
   return (
     <div className="relative">
@@ -125,7 +129,7 @@ function AssistButton({
             {used}
           </span>
           <span id={usedId} className="sr-only">
-            Used {used} {used === 1 ? "time" : "times"}
+            {t.controls.used(used)}
           </span>
         </>
       )}
@@ -159,8 +163,9 @@ export function CommonControls({
   checksUsed,
   hintsUsed,
 }: CommonControlsProps) {
+  const t = useMessages();
   return (
-    <div className="flex w-full max-w-md items-center justify-between gap-4">
+    <div className="flex w-full max-w-md items-center justify-between gap-2 min-[360px]:gap-4">
       <div className="flex gap-2">
         <button
           type="button"
@@ -169,18 +174,18 @@ export function CommonControls({
           disabled={!canUndo}
         >
           <UndoIcon />
-          Undo
+          {t.controls.undo}
         </button>
         <button type="button" className={plainButton} onClick={onReset}>
           <ResetIcon />
-          Reset
+          {t.controls.reset}
         </button>
       </div>
       {(allowCheck || allowHint) && (
         <div className="flex gap-2">
           {allowCheck && (
             <AssistButton
-              label="Check"
+              label={t.controls.check}
               icon={<CheckIcon />}
               used={checksUsed}
               onClick={onCheck}
@@ -188,7 +193,7 @@ export function CommonControls({
           )}
           {allowHint && (
             <AssistButton
-              label="Hint"
+              label={t.controls.hint}
               icon={<HintIcon />}
               used={hintsUsed}
               onClick={onHint}

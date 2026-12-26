@@ -3,6 +3,7 @@ import { Player } from "./Player";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { DIFFICULTIES, type Difficulty } from "../engine/types";
 import type { SkyscrapersEngine } from "../engine/types";
+import { defaultMessages, type Messages } from "../messages/default-messages";
 import type { Puzzle } from "../state/types";
 
 /** A puzzle to generate: grid size, RNG seed, and an optional target difficulty. */
@@ -42,28 +43,44 @@ export interface PuzzleAppProps {
   celebrate?: boolean;
   /** Called when the user completes a puzzle, as for `<Player>`. */
   onComplete?: () => void;
+  /**
+   * Every text of the form, the player and How to Play. English by default.
+   * They can change at any time, during a play as well.
+   */
+  messages?: Messages;
 }
 
 const SIZES = [4, 5, 6, 7, 8] as const;
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+/** Why no puzzle came: a kind, so that the messages shown can tell it. */
+type GenerateProblem =
+  /** No puzzle had the difficulty asked for, in the attempts the engine made. */
+  | {
+      kind: "not-found";
+      difficulty: Difficulty;
+      n: number;
+      attempts: string | null;
+    }
+  /** Anything else, with the engine's own message. */
+  | { kind: "failed"; message: string };
 
-function formatGenerateError(
+function generateProblem(
   e: unknown,
   n: number,
   difficulty: Difficulty | null,
-): string {
+): GenerateProblem {
   const message = e instanceof Error ? e.message : String(e);
   if (difficulty && message.includes("failed to generate puzzle at target")) {
-    const attemptsMatch = message.match(/(\d+)\s+attempts?/i);
-    const attemptsText = attemptsMatch
-      ? `${attemptsMatch[1]} attempts`
-      : "the configured number of attempts";
-    return `Couldn't find a ${difficulty} puzzle for size ${n} in ${attemptsText}. Try another seed, a different size, or a lower difficulty.`;
+    const attempts = message.match(/(\d+)\s+attempts?/i)?.[1] ?? null;
+    return { kind: "not-found", difficulty, n, attempts };
   }
-  return message;
+  return { kind: "failed", message };
+}
+
+function problemText(problem: GenerateProblem, t: Messages): string {
+  return problem.kind === "not-found"
+    ? t.generate.notFound(problem.difficulty, problem.n, problem.attempts)
+    : t.generate.failed(problem.message);
 }
 
 /**
@@ -82,6 +99,7 @@ export function PuzzleApp({
   onCleared,
   celebrate,
   onComplete,
+  messages: t = defaultMessages,
 }: PuzzleAppProps) {
   // Snapshot the initial request on the first render, via a lazy state
   // initializer that is never updated. This keeps the generation effect below
@@ -107,7 +125,7 @@ export function PuzzleApp({
   );
   const [lastSeed, setLastSeed] = useState<string | null>(null);
   const [lastDifficulty, setLastDifficulty] = useState<Difficulty | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<GenerateProblem | null>(null);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
 
   // Generate the initial request on mount. The effect body itself performs no
@@ -126,7 +144,7 @@ export function PuzzleApp({
       })
       .catch((e) => {
         setError(
-          formatGenerateError(
+          generateProblem(
             e,
             request.n,
             request.difficulty ? request.difficulty : null,
@@ -160,7 +178,7 @@ export function PuzzleApp({
       setCurrent(result);
       onGenerated?.(size, seedStr, target);
     } catch (e) {
-      setError(formatGenerateError(e, size, target));
+      setError(generateProblem(e, size, target));
     } finally {
       setGenerating(false);
     }
@@ -181,17 +199,21 @@ export function PuzzleApp({
           engine={engine}
           difficulty={lastDifficulty}
           celebrate={celebrate}
+          messages={t}
           onNewPuzzle={handleNewPuzzle}
           onShowHowToPlay={() => setShowHowToPlay(true)}
           onComplete={onComplete}
         />
         {lastSeed && (
           <p className="text-center text-xs text-gray-500 dark:text-gray-400 -mt-2 mb-6">
-            Seed: {lastSeed}
+            {t.generate.seedOf(lastSeed)}
           </p>
         )}
         {showHowToPlay && (
-          <HowToPlayModal onClose={() => setShowHowToPlay(false)} />
+          <HowToPlayModal
+            onClose={() => setShowHowToPlay(false)}
+            messages={t}
+          />
         )}
       </>
     );
@@ -199,22 +221,22 @@ export function PuzzleApp({
 
   return (
     <div className="flex flex-col items-center pt-10 px-5">
-      <h1 className="text-2xl font-bold mb-3">Skyscrapers</h1>
+      <h1 className="text-2xl font-bold mb-3">{t.title}</h1>
       <button
         onClick={() => setShowHowToPlay(true)}
         className="mb-6 text-sm text-blue-600 dark:text-blue-400 underline cursor-pointer hover:text-blue-800 dark:hover:text-blue-300"
       >
-        How to Play
+        {t.howToPlay}
       </button>
       {showHowToPlay && (
-        <HowToPlayModal onClose={() => setShowHowToPlay(false)} />
+        <HowToPlayModal onClose={() => setShowHowToPlay(false)} messages={t} />
       )}
 
       <section className="mb-8 w-full max-w-sm">
-        <h2 className="text-lg font-semibold mb-3">Generate</h2>
+        <h2 className="text-lg font-semibold mb-3">{t.generate.heading}</h2>
         <div className="flex items-center gap-3 mb-3">
           <label htmlFor="size-select" className="text-sm">
-            Size:
+            {t.generate.size}
           </label>
           <select
             id="size-select"
@@ -224,27 +246,27 @@ export function PuzzleApp({
           >
             {SIZES.map((n) => (
               <option key={n} value={n}>
-                {n}x{n}
+                {t.generate.sizeName(n)}
               </option>
             ))}
           </select>
         </div>
         <div className="flex items-center gap-3 mb-3">
           <label htmlFor="seed-input" className="text-sm">
-            Seed:
+            {t.generate.seed}
           </label>
           <input
             id="seed-input"
             type="text"
             value={seedInput}
             onChange={(e) => setSeedInput(e.target.value)}
-            placeholder="random"
-            className="flex-1 px-3 py-1.5 border border-gray-400 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm"
+            placeholder={t.generate.randomSeed}
+            className="flex-1 min-w-0 px-3 py-1.5 border border-gray-400 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm"
           />
         </div>
         <div className="flex items-center gap-3 mb-3">
           <label htmlFor="difficulty-select" className="text-sm">
-            Difficulty:
+            {t.generate.difficulty}
           </label>
           <select
             id="difficulty-select"
@@ -252,10 +274,10 @@ export function PuzzleApp({
             onChange={(e) => setDifficulty(e.target.value as Difficulty | "")}
             className="px-3 py-1.5 border border-gray-400 dark:border-slate-600 rounded bg-white dark:bg-slate-800"
           >
-            <option value="">Any</option>
+            <option value="">{t.generate.anyDifficulty}</option>
             {DIFFICULTIES.map((d) => (
               <option key={d} value={d}>
-                {capitalize(d)}
+                {t.difficulties[d]}
               </option>
             ))}
           </select>
@@ -265,11 +287,15 @@ export function PuzzleApp({
           disabled={generating}
           className="w-full px-4 py-2 text-sm font-medium border border-gray-400 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 cursor-pointer hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {generating ? "Generating..." : "Generate"}
+          {generating ? t.generate.generating : t.generate.submit}
         </button>
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && (
+          <p className="mt-2 text-sm text-red-600">{problemText(error, t)}</p>
+        )}
         {lastSeed && !current && (
-          <p className="mt-2 text-xs text-gray-500">Last seed: {lastSeed}</p>
+          <p className="mt-2 text-xs text-gray-500">
+            {t.generate.lastSeed(lastSeed)}
+          </p>
         )}
       </section>
     </div>

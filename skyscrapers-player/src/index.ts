@@ -9,6 +9,12 @@ export type { PlayerProps } from "./components/Player";
 export { PuzzleApp } from "./components/PuzzleApp";
 export type { PuzzleAppProps, PuzzleRequest } from "./components/PuzzleApp";
 export { HowToPlayModal } from "./components/HowToPlayModal";
+export type { HowToPlayModalProps } from "./components/HowToPlayModal";
+
+// Every text of the components above, in English, and the shape of the
+// `messages` that a host can pass to them instead.
+export { defaultMessages } from "./messages/default-messages";
+export type { Messages } from "./messages/default-messages";
 
 // The board on its own, for a host that shows a game without playing it, such
 // as a replay (see `gameReducer` below).

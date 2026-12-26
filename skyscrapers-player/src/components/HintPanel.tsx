@@ -1,31 +1,46 @@
 import type { BoardCell } from "../state/types";
-import type { HintResult } from "../engine/types";
-import {
-  TECHNIQUE_DESCRIPTIONS,
-  TECHNIQUE_LABELS,
-  candidateDiffs,
-  cellLabel,
-  reasonText,
-  type CellCandidateDiff,
-} from "../utils/hint";
+import type { HintReason, HintResult } from "../engine/types";
+import { useMessages } from "../messages/context";
+import type { Messages } from "../messages/default-messages";
+import { candidateDiffs, type CellCandidateDiff } from "../utils/hint";
+
+/** Why Hint gave no step: a kind, so that the messages shown can tell it. */
+export type HintProblem =
+  /** An entry is wrong, so a step would be about a board that can't be solved. */
+  | { kind: "mistakes" }
+  /** The engine found no step. */
+  | { kind: "none" }
+  /** The engine failed, with its own message. */
+  | { kind: "failed"; message: string };
 
 interface HintPanelProps {
   hint: HintResult | null;
-  error: string | null;
+  error: HintProblem | null;
   autoFilledMemo?: boolean;
   board: BoardCell[][];
   onApply: () => void;
   onClose: () => void;
 }
 
-function actionSummary(hint: HintResult): string {
-  const parts = hint.step.actions.map((a) => {
-    const target = cellLabel(a.row, a.col);
-    return a.kind === "place"
-      ? `Place ${a.value} at ${target}`
-      : `Eliminate ${a.value} from ${target}`;
-  });
-  return parts.join(", ");
+function problemText(problem: HintProblem, t: Messages): string {
+  switch (problem.kind) {
+    case "mistakes":
+      return t.hint.mistakes;
+    case "none":
+      return t.hint.none;
+    case "failed":
+      return t.hint.failed(problem.message);
+  }
+}
+
+function reasonText(reason: HintReason, t: Messages): string | undefined {
+  // Each text takes the reasons of its own kind, which is the kind it is
+  // looked up by, but the type of the lookup can't tell. There is none for a
+  // kind that only a newer engine knows, and the step is shown without it.
+  const tell = t.hint.reasons[reason.kind] as
+    | ((reason: HintReason) => string)
+    | undefined;
+  return tell?.(reason);
 }
 
 function CandidateChips({ diff, n }: { diff: CellCandidateDiff; n: number }) {
@@ -74,6 +89,7 @@ export function HintPanel({
   onApply,
   onClose,
 }: HintPanelProps) {
+  const t = useMessages();
   if (!hint && !error) return null;
 
   const btnClass =
@@ -85,14 +101,16 @@ export function HintPanel({
     return (
       <div className="w-full max-w-md mt-3 p-3 border border-amber-400 bg-amber-50 dark:bg-amber-900/30 dark:border-amber-700 rounded">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-sm text-amber-800 dark:text-amber-200">{error}</p>
-          <button onClick={onClose} className={btnClass} aria-label="Close">
+          <p className="text-sm text-amber-800 dark:text-amber-200">
+            {problemText(error, t)}
+          </p>
+          <button onClick={onClose} className={btnClass} aria-label={t.close}>
             ✕
           </button>
         </div>
         {autoFilledMemo && (
           <p className="text-xs text-amber-700/90 dark:text-amber-300/80 mt-2">
-            Memo marks were filled in automatically while requesting the hint.
+            {t.hint.autoFilledWithout}
           </p>
         )}
       </div>
@@ -121,60 +139,63 @@ export function HintPanel({
       <div className="flex items-start justify-between gap-3 mb-2">
         <div>
           <div className="font-semibold text-amber-900 dark:text-amber-200">
-            {TECHNIQUE_LABELS[hint.step.technique]}
+            {t.hint.techniques[hint.step.technique]}
           </div>
           <div className="text-xs italic text-amber-700/80 dark:text-amber-300/70 mb-1">
-            {TECHNIQUE_DESCRIPTIONS[hint.step.technique]}
+            {t.hint.descriptions[hint.step.technique]}
           </div>
           <div className="text-amber-800 dark:text-amber-100">
-            {actionSummary(hint)}
+            {t.hint.actions(hint.step.actions)}
           </div>
         </div>
-        <button onClick={onClose} className={btnClass} aria-label="Close">
+        <button onClick={onClose} className={btnClass} aria-label={t.close}>
           ✕
         </button>
       </div>
 
       <p className="text-amber-700 dark:text-amber-200/90 mb-3">
-        {reasonText(hint)}
+        {reasonText(hint.step.reason, t)}
       </p>
 
       {autoFilledMemo && (
         <p className="text-xs text-amber-700/90 dark:text-amber-300/80 mb-3">
-          Memo marks were filled in automatically so the hint could be computed.
+          {t.hint.autoFilled}
         </p>
       )}
 
       {diffs.length > 0 && (
         <div className="mb-3">
           <div className="text-xs uppercase tracking-wide text-amber-700 dark:text-amber-300/80 mb-1">
-            Expected candidates
+            {t.hint.candidates}
           </div>
           <div className="space-y-1">
-            {diffs.map((d) => (
-              <div
-                key={`${d.row},${d.col}`}
-                className="flex items-center gap-2"
-              >
-                <span className="font-mono text-xs w-12 text-amber-900 dark:text-amber-100">
-                  {cellLabel(d.row, d.col)}
-                </span>
-                {d.confirmed ? (
-                  <span className="text-xs text-amber-700 dark:text-amber-300/80">
-                    confirmed = {board[d.row][d.col].value}
+            {diffs.map((d) => {
+              const { value } = board[d.row][d.col];
+              return (
+                <div
+                  key={`${d.row},${d.col}`}
+                  className="flex items-center gap-2"
+                >
+                  <span className="font-mono text-xs w-12 text-amber-900 dark:text-amber-100">
+                    {t.hint.cell(d.row, d.col)}
                   </span>
-                ) : d.userEmpty ? (
-                  <>
-                    <CandidateChips diff={d} n={n} />
+                  {value !== null ? (
                     <span className="text-xs text-amber-700 dark:text-amber-300/80">
-                      (no marks yet)
+                      {t.hint.confirmed(value)}
                     </span>
-                  </>
-                ) : (
-                  <CandidateChips diff={d} n={n} />
-                )}
-              </div>
-            ))}
+                  ) : d.userEmpty ? (
+                    <>
+                      <CandidateChips diff={d} n={n} />
+                      <span className="text-xs text-amber-700 dark:text-amber-300/80">
+                        {t.hint.noMarks}
+                      </span>
+                    </>
+                  ) : (
+                    <CandidateChips diff={d} n={n} />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -189,7 +210,7 @@ export function HintPanel({
               : primaryBtn
           }
         >
-          Apply
+          {t.hint.apply}
         </button>
       </div>
     </div>

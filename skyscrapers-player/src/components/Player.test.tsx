@@ -9,10 +9,15 @@ import {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { HintResult, SkyscrapersEngine } from "../engine/types";
+import type {
+  HintReason,
+  HintResult,
+  SkyscrapersEngine,
+} from "../engine/types";
 // From the package's entry, as a host replays a play.
-import { createInitialState, gameReducer } from "../index";
+import { createInitialState, defaultMessages, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
+import { markedMessages, unmarkedWords } from "../testing/marked-messages";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { Player, type PlayerProps } from "./Player";
 
@@ -1158,5 +1163,115 @@ describe("assist", () => {
     // And it doesn't come back with Hint.
     rerender("hint");
     expect(findButton("Apply")).toBeUndefined();
+  });
+});
+
+describe("messages", () => {
+  const view = (
+    messages: PlayerProps["messages"],
+    hintEngine: SkyscrapersEngine = engine,
+  ) => (
+    <Player
+      puzzle={puzzleOf(SOLUTION_A, CLUES_A)}
+      solution={SOLUTION_A}
+      engine={hintEngine}
+      difficulty="hard"
+      messages={messages}
+      onNewPuzzle={() => {}}
+      onShowHowToPlay={() => {}}
+    />
+  );
+
+  it("are English unless the host passes its own", () => {
+    render(view(undefined));
+    expect(container.textContent).toContain("Hard");
+    expect(
+      Array.from(container.querySelectorAll("button"))
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent)
+        .filter((name) => !/^[\d×]$/.test(name)),
+    ).toEqual([
+      "How to Play",
+      "New puzzle",
+      "Clear candidates",
+      "Fill memo",
+      "Highlight a number",
+      "Undo",
+      "Reset",
+      "Check",
+      "Hint",
+    ]);
+  });
+
+  it("can change only some of the texts", () => {
+    render(view({ ...defaultMessages, newPuzzle: "Nouvelle grille" }));
+    expect(findButton("Nouvelle grille")).toBeDefined();
+    expect(findButton("Undo")).toBeDefined();
+  });
+
+  it("are every text the player shows", async () => {
+    const hints = deferredEngine();
+    const expectNoOther = (shown: string) => {
+      expect(container.textContent).toContain(shown);
+      expect(unmarkedWords(container)).toEqual([]);
+    };
+    render(view(markedMessages, hints.engine));
+    expectNoOther("⟦Hard⟧");
+
+    click("⟦Highlight⟧");
+    click("3");
+    expect(
+      container.querySelector('[aria-label="⟦Clear highlight⟧"]'),
+    ).not.toBeNull();
+    expectNoOther("3");
+
+    click("⟦Reset⟧");
+    expectNoOther("⟦Reset puzzle?⟧");
+    click("⟦Cancel⟧");
+
+    // A step, and each reason for there being none.
+    click("⟦Hint⟧");
+    await hints.resolve(placeHint(1, 1));
+    expectNoOther("⟦R2C2 has only one remaining candidate.⟧");
+    click("⟦Apply⟧");
+    click("⟦Hint⟧");
+    await hints.resolve(null);
+    expectNoOther("⟦No hint available.⟧");
+    click("⟦Hint⟧");
+    await hints.reject(new Error("engine error"));
+    expectNoOther("⟦Hint failed: engine error⟧");
+    enter(2, 2, 1);
+    click("⟦Hint⟧");
+    expectNoOther("⟦Fix incorrect entries first.⟧");
+
+    fill(SOLUTION_A);
+    expectNoOther("⟦Completed!⟧");
+  });
+
+  it("leave out a hint's reason that they have no text for", async () => {
+    // As an engine newer than the player may send.
+    const hint = placeHint(1, 1);
+    hint.step.reason = { kind: "unheard-of" } as unknown as HintReason;
+    const hints = deferredEngine();
+    render(view(undefined, hints.engine));
+    click("Hint");
+    await hints.resolve(hint);
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    click("Apply");
+    expect(values()[4]).toBe("3");
+  });
+
+  it("can change during a play, which goes on", () => {
+    render(view(undefined));
+    enter(1, 1, 2);
+    click("Hint");
+    expect(container.textContent).toContain("Fix incorrect entries first.");
+
+    rerender(view(markedMessages));
+    expect(values()[4]).toBe("2");
+    // What is on screen changes along with the rest.
+    expect(container.textContent).toContain("⟦Fix incorrect entries first.⟧");
+    expect(unmarkedWords(container)).toEqual([]);
+    click("⟦Undo⟧");
+    expect(values()[4]).toBe("");
   });
 });
