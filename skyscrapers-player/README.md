@@ -79,6 +79,8 @@ To show a replayed game, draw it with `PuzzleGrid`, the board that `Player` play
 />
 ```
 
+A finished board celebrates here too, and keeps still with `celebrate={false}`.
+
 ### `PuzzleApp` — the whole app, not just the board
 
 If you want the full experience rather than just the grid, mount `<PuzzleApp>`: it wraps `<Player>` with the generation form (size / seed / difficulty), the seed footer, and the How to Play modal, and only needs an engine.
