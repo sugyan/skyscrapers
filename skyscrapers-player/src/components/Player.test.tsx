@@ -9,7 +9,11 @@ import {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { HintResult, SkyscrapersEngine } from "../engine/types";
+import type {
+  HintReason,
+  HintResult,
+  SkyscrapersEngine,
+} from "../engine/types";
 // From the package's entry, as a host replays a play.
 import { createInitialState, defaultMessages, gameReducer } from "../index";
 import type { GameAction, Puzzle } from "../state/types";
@@ -1211,6 +1215,19 @@ describe("messages", () => {
 
     fill(SOLUTION_A);
     expectNoOther("⟦Completed!⟧");
+  });
+
+  it("leave out a hint's reason that they have no text for", async () => {
+    // As an engine newer than the player may send.
+    const hint = placeHint(1, 1);
+    hint.step.reason = { kind: "unheard-of" } as unknown as HintReason;
+    const hints = deferredEngine();
+    render(view(undefined, hints.engine));
+    click("Hint");
+    await hints.resolve(hint);
+    expect(container.textContent).toContain("Place 3 at R2C2");
+    click("Apply");
+    expect(values()[4]).toBe("3");
   });
 
   it("can change during a play, which goes on", () => {
