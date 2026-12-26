@@ -5,25 +5,38 @@ import { computeRowColValues } from "../utils/board";
 import { ClueCell } from "./ClueCell";
 import { BoardCell } from "./BoardCell";
 
-interface PuzzleGridProps {
+export interface PuzzleGridProps {
+  /** The puzzle, whose clues go around the board. */
   puzzle: Puzzle;
+  /** The cells to draw, such as a game's `board`. */
   board: BoardCellType[][];
-  selectedCell: [number, number] | null;
-  highlightValue: number | null;
-  errors: Set<string>;
-  completed: boolean;
-  hint: HintResult | null;
-  onCellClick: (row: number, col: number) => void;
+  selectedCell?: [number, number] | null;
+  /** The digit to mark, where it is placed and where it can still go. */
+  highlightValue?: number | null;
+  /** The cells to mark as wrong, each as "row,col", like a game's `errors`. */
+  errors?: ReadonlySet<string>;
+  /** Whether to draw the board as a finished one. */
+  completed?: boolean;
+  /** The hint whose cells and lines to mark. */
+  hint?: HintResult | null;
+  /** Called with a cell when it is clicked. Without it, cells take no clicks. */
+  onCellClick?: (row: number, col: number) => void;
 }
 
+const NO_ERRORS: ReadonlySet<string> = new Set();
+
+/**
+ * The board with its clues. `<Player>` plays on it, and a host can show a
+ * board on its own, such as each step of a replay.
+ */
 export function PuzzleGrid({
   puzzle,
   board,
-  selectedCell,
-  highlightValue,
-  errors,
-  completed,
-  hint,
+  selectedCell = null,
+  highlightValue = null,
+  errors = NO_ERRORS,
+  completed = false,
+  hint = null,
   onCellClick,
 }: PuzzleGridProps) {
   const hintCells = new Set<string>();
@@ -141,7 +154,7 @@ export function PuzzleGrid({
           row={r}
           col={c}
           n={n}
-          onClick={() => onCellClick(r, c)}
+          onClick={onCellClick && (() => onCellClick(r, c))}
         />,
       );
     }

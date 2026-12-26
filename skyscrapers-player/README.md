@@ -65,6 +65,18 @@ const game = actions.reduce(gameReducer, createInitialState(puzzle, solution));
 
 Replay it with the build of the player that recorded it, since another build's reducer may apply the same actions differently. Nothing is reported once the player is unmounted or hidden by an `<Activity>`, and an error a callback throws goes to `reportError` instead of stopping the game.
 
+To show a replayed game, draw it with `PuzzleGrid`, the board that `Player` plays on. Without `onCellClick` it only shows the board: it takes no clicks, and doesn't look as if it did.
+
+```tsx
+<PuzzleGrid
+  puzzle={game.puzzle}
+  board={game.board}
+  selectedCell={game.selectedCell}
+  errors={game.errors}
+  completed={game.completed}
+/>
+```
+
 ### Texts and languages
 
 Every text the player shows comes from the `messages` prop: the controls, the dialogs, the hints and the names for screen readers. This package has them in English only, as `defaultMessages`. To show another language, or other words, pass your own texts in the same shape, which the type `Messages` describes. `PuzzleApp` and `HowToPlayModal` below take the prop too.

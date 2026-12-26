@@ -16,6 +16,11 @@ export type { HowToPlayModalProps } from "./components/HowToPlayModal";
 export { defaultMessages } from "./messages/default-messages";
 export type { Messages } from "./messages/default-messages";
 
+// The board on its own, for a host that shows a game without playing it, such
+// as a replay (see `gameReducer` below).
+export { PuzzleGrid } from "./components/PuzzleGrid";
+export type { PuzzleGridProps } from "./components/PuzzleGrid";
+
 // Engine interface + shared engine types.
 //
 // The player package is transport-neutral: it exposes the
