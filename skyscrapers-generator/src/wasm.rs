@@ -68,7 +68,7 @@ pub fn generate_puzzle(n: u8, seed: u64, difficulty: Option<String>) -> Result<J
 /// puzzle is malformed: a size outside 1..=9, a board or clue list of the
 /// wrong length, or a value outside 1..=n. A host that receives a puzzle
 /// without its solution (a daily puzzle from a server, or a puzzle shared in
-/// a link) can get the solution `<Player>` needs here.
+/// a link) can get the solution here.
 #[wasm_bindgen]
 pub fn solve_puzzle(puzzle: JsValue) -> Result<JsValue, JsError> {
     let puzzle: Puzzle =

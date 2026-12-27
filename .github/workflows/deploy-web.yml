@@ -38,13 +38,8 @@ jobs:
         with:
           node-version: lts/*
           cache: 'npm'
-          cache-dependency-path: |
-            skyscrapers-player/package-lock.json
-            skyscrapers-web/package-lock.json
-      - name: Install player dependencies
-        working-directory: skyscrapers-player
-        run: npm ci
-      - name: Install web dependencies
+          cache-dependency-path: skyscrapers-web/package-lock.json
+      - name: Install dependencies
         working-directory: skyscrapers-web
         run: npm ci
       - name: Build

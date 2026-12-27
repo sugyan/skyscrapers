@@ -28,8 +28,7 @@ skyscrapers/
 ├── skyscrapers-generator/    Puzzle generator (also exposes WASM bindings)
 ├── skyscrapers-cli/          CLI binary (generate + solve)
 ├── skyscrapers-analysis/     Dev-only analysis/benchmarking tools (not shipped)
-├── skyscrapers-player/       React components + engine interface (npm pkg, not published)
-└── skyscrapers-web/          Demo web app — thin shell around skyscrapers-player
+└── skyscrapers-web/          Demo page (Vite + React), with a player from sugyan/rizume
 ```
 
 There is no separate `skyscrapers-logic` crate: the logic solver lives in
@@ -137,65 +136,34 @@ order or difficulty tiers**, and regenerate it afterwards.
 switch that lets `skyscrapers-analysis` disable individual techniques to measure
 their necessity. Not part of the end-user surface.
 
-## Web / Player (npm packages)
+## Demo page (skyscrapers-web)
 
-- **`skyscrapers-player`** — React 19 components + the `SkyscrapersEngine` interface. The package is **transport-neutral: it ships no engine implementation**; each host injects its own. It exports `<Player>` (just the board, number pad, controls and hint panel), `<PuzzleApp>` (the whole app — generation form + `<Player>` + seed footer + How to Play) and `<PuzzleGrid>` (the board alone, for showing a game without playing it, such as a replay). Not published to npm. Two install paths: the monorepo uses `file:../skyscrapers-player`, and external projects install from the `player-dist` Git branch (`npm install github:sugyan/skyscrapers#player-dist`), which `.github/workflows/player-dist.yml` rebuilds whenever a push to `main` changes the player or its build.
-- **`skyscrapers-web`** — Demo application. Owns `WasmEngine` (runs the Rust solver in-process via WebAssembly) and keeps the current puzzle's parameters in the URL query string, then renders `<PuzzleApp>`. Tailwind v4 styling lives in the player; the web app just imports `skyscrapers-player/styles.css`.
+`skyscrapers-web` shows what this repository makes, at
+<https://sugyan.com/skyscrapers/>. It runs the WebAssembly of
+`skyscrapers-generator` in a ready-made player, and keeps the current puzzle's
+parameters in the URL query string. Keep it that simple.
 
-UI that any host would want belongs in `<PuzzleApp>`, not in `skyscrapers-web`,
-so that projects installing the player from `player-dist` get it too.
-Platform-specific behavior stays in the host and is threaded through its
-`initialRequest` / `onGenerated` / `onCleared` callbacks, so the player never
-learns about URLs or `window.history`.
+The player is not in this repository. It comes from
+[sugyan/rizume](https://github.com/sugyan/rizume/tree/main/web/players), which
+puts a build of it under a Git tag for every change. `package.json` installs one
+of these, `puzzle-players`, straight from GitHub. A change to how a puzzle looks
+or plays belongs there. Nothing else here depends on it, and the crates know
+nothing about it.
 
-`<Player>` groups its controls by role, so the parts every puzzle has can stay
-in place when other puzzles get players of their own. Under the board comes
-Skyscrapers' own input: the number pad, then `SkyscrapersTools` (Fill memo,
-Highlight). Below it, `CommonControls` holds what any puzzle has: Undo and
-Reset, which only change the board, and Check and Hint, which tell the player
-about the solution, so a host may count them against a play; they look
-different and show how many times they were used. With `assist`, a host can
-leave out Hint, or both; Hint checks the board before it gives a step, so
-there is no Hint without Check. A new control goes in the group it belongs
-to, and `CommonControls` stays free of Skyscrapers' rules.
-
-Every text the player shows, accessible names included, is in
-`defaultMessages` (`src/messages/`), and none is in a component. They are in
-English, the only language in this repository: a host passes its own texts as
-`messages` to `<Player>`, `<PuzzleApp>` and `<HowToPlayModal>`, so a language is
-added in the host, never here. A text with values in it is a function that
-builds the whole sentence, as another language may put them in another order.
-State holds what happened, not the sentence about it (`HintProblem`), so that a
-text on screen changes with the messages. The Rust solver sends data only,
-never text: a new technique or reason needs its texts in `defaultMessages`. In
-the tests, `markedMessages` (`src/testing/`) finds a text that a component has
-of its own.
-
-On the board, a cell's fill says what it is (a given, the digit picked with
-Highlight, a hint, an error), and a ring says that it is selected. Highlight
-has one color: strong where the digit is placed, pale where it can still go.
-Memo digits stay faint on purpose, since they are only notes. Keep the kinds
-of marks few, so that each stays easy to spot, and check a color (they are
-tokens in `src/styles/app.css`) in both themes.
-
-A completed board celebrates by itself. A host with several kinds of puzzles
-can turn that off with `celebrate` and celebrate all of them its own way, so
-with `celebrate` off the board only turns green, and nothing moves.
-
-Install + check (run in each package as needed):
+The player has the texts, so the solver sends data only, never text: a new
+technique or a new kind of reason needs its texts in the player before the demo
+page can show it.
 
 ```bash
-# In skyscrapers-player/ or skyscrapers-web/
+wasm-pack build --target web skyscrapers-generator   # before `npm ci`
+cd skyscrapers-web
 npm ci
 npm run lint
 npm run format:check
-npm run typecheck   # player only (the web app typechecks via `npm run build`)
-npm test
+npm run build         # type check and build
 ```
 
-Both packages are linted and format-checked in CI by `web.yml`.
-
-The web build additionally depends on the WASM artifact produced by `wasm-pack build --target web skyscrapers-generator` — CI builds this before `npm ci` so the `file:../skyscrapers-generator/pkg` dependency resolves.
+`web.yml` runs the same.
 
 ## Development
 
