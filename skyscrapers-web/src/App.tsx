@@ -1,14 +1,20 @@
-import { useMemo } from "react";
+import init, { generate_puzzle, next_hint } from "skyscrapers-generator";
 import {
   PuzzleApp,
   normalizeDifficultyParam,
+  wasmEngine,
   type Difficulty,
   type PuzzleRequest,
-} from "skyscrapers-player";
-import { WasmEngine } from "./engine/wasm-engine";
-import "skyscrapers-player/styles.css";
+} from "puzzle-players/skyscrapers";
+import "puzzle-players/skyscrapers/styles.css";
 
-function parseUrlParams(): PuzzleRequest | null {
+const engine = wasmEngine(async () => {
+  await init();
+  return { generate_puzzle, next_hint };
+});
+
+/** The puzzle that the page's URL asks for, if any. */
+function requestFromUrl(): PuzzleRequest | null {
   const params = new URLSearchParams(window.location.search);
   const nStr = params.get("n");
   const seedStr = params.get("seed");
@@ -42,17 +48,13 @@ function clearUrl() {
   window.history.pushState({}, "", url);
 }
 
-/**
- * Web host for the shared `<PuzzleApp>`: supplies the WebAssembly engine and
- * the only genuinely web-specific behavior, keeping the current puzzle's
- * parameters in the URL so a link reproduces it. Everything else — the
- * generation form, the board, How to Play — lives in `skyscrapers-player`.
- */
-function App() {
-  const engine = useMemo(() => new WasmEngine(), []);
-  // Parsed once on first render; `PuzzleApp` only reads its initial value.
-  const initialRequest = useMemo(() => parseUrlParams(), []);
+const initialRequest = requestFromUrl();
 
+/**
+ * The player of Skyscrapers with the engine of this repository. The puzzle's
+ * parameters are in the URL, so a link leads to the same puzzle.
+ */
+export default function App() {
   return (
     <PuzzleApp
       engine={engine}
@@ -62,5 +64,3 @@ function App() {
     />
   );
 }
-
-export default App;

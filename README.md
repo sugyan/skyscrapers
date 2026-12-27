@@ -1,6 +1,6 @@
 # skyscrapers
 
-A Rust workspace for generating and solving [Skyscrapers](https://www.nikoli.co.jp/en/puzzles/skyscrapers/) pencil puzzles, plus a React player that runs the solver in the browser via WebAssembly.
+A Rust workspace for generating and solving [Skyscrapers](https://www.nikoli.co.jp/en/puzzles/skyscrapers/) pencil puzzles, plus a demo page that runs both in the browser via WebAssembly.
 
 **Demo:** <https://sugyan.com/skyscrapers/>
 
@@ -19,8 +19,7 @@ This project targets `n = 7` and `n = 8` as the primary sizes for human play, wh
 | [skyscrapers-generator](skyscrapers-generator/README.md) | Two-stage puzzle generator (Latin-square sampling + greedy clue/cell removal) with optional WebAssembly bindings. |
 | [skyscrapers-cli](skyscrapers-cli/README.md) | `skyscrapers` binary exposing `generate` and `solve` subcommands. |
 | [skyscrapers-analysis](skyscrapers-analysis/README.md) | Dev-only workspace analyses (target-yield, technique necessity, batch difficulty). Not published. |
-| [skyscrapers-player](skyscrapers-player/README.md) | React components (`<Player>` board, `<PuzzleApp>` full app) plus a transport-neutral `SkyscrapersEngine` interface (no engine implementation shipped). |
-| [skyscrapers-web](skyscrapers-web/README.md) | Demo web app — owns a local `WasmEngine` that runs the Rust solver in-process via WebAssembly, and keeps the current puzzle's parameters in the URL. |
+| [skyscrapers-web](skyscrapers-web/README.md) | Demo page — makes a puzzle in the browser and lets you play it, with hints, via WebAssembly. |
 
 Crates form a layered DAG (no cycles): `skyscrapers-core` is foundational; `skyscrapers-solver` builds on `core`; `skyscrapers-generator` builds on `core` + `solver`; `skyscrapers-cli` and `skyscrapers-analysis` build on `core` + `solver` + `generator`.
 
@@ -39,7 +38,7 @@ See [skyscrapers-cli/README.md](skyscrapers-cli/README.md) for the full list of 
 
 ## Quick start: web demo (local)
 
-The web app consumes `skyscrapers-generator` via `wasm-pack`, so the WASM artifact must be built first.
+The demo page consumes `skyscrapers-generator` via `wasm-pack`, so the WASM artifact must be built first.
 
 ```bash
 # 1. Build the WASM package
@@ -51,7 +50,7 @@ npm ci
 npm run dev
 ```
 
-The hosted version of the same app is at <https://sugyan.com/skyscrapers/>.
+The hosted version of the same page is at <https://sugyan.com/skyscrapers/>.
 
 ## Development
 

@@ -8,18 +8,16 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests",
     "preview": "vite preview"
   },
   "dependencies": {
+    "puzzle-players": "github:sugyan/rizume#players-a6f68ca7",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "skyscrapers-generator": "file:../skyscrapers-generator/pkg",
-    "skyscrapers-player": "file:../skyscrapers-player"
+    "skyscrapers-generator": "file:../skyscrapers-generator/pkg"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^24.12.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
@@ -29,10 +27,8 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "prettier": "^3.8.1",
-    "tailwindcss": "^4.2.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.1"
+    "vite": "^8.0.0"
   }
 }
