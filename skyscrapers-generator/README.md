@@ -9,7 +9,7 @@ Generation runs in two stages:
 1. **Stage A — Solution + full clues.** Sample an `n×n` Latin square with [`latin-sampler`](https://crates.io/crates/latin-sampler) (Jacobson–Matthews MCMC), convert it to a 1-based `Solution`, and derive all four edges of clues with `derive_clues`.
 2. **Stage B — Greedy removal.** Remove board cells first, then clues, in randomized order. Each removal is kept only if the puzzle remains uniquely solvable (verified by a `Solver` implementation — `BacktrackingSolver` by default).
 
-When `GeneratorParams::with_target_difficulty(...)` is set, Stage A/B are retried with fresh Latin squares until a puzzle matching the requested `Difficulty` is produced, or until `max_attempts` is exhausted (returns `GenerateError::MaxAttemptsExceeded`).
+When `GeneratorParams::with_target_difficulty(...)` is set, a removal is kept only if the logic solver still solves the puzzle within the requested `Difficulty`, which proves uniqueness as well. Stage A/B are retried with fresh Latin squares until a puzzle matching the difficulty is produced, or until `max_attempts` is exhausted (returns `GenerateError::MaxAttemptsExceeded`).
 
 ## API
 

@@ -68,22 +68,26 @@ fn set_clue(clues: &mut Clues, target: RemovalTarget, value: Option<u8>) {
 
 /// Checks whether a removal is acceptable.
 ///
-/// When `target_difficulty` is `None`, only uniqueness is checked via `solver`.
-/// When `target_difficulty` is `Some(target)`, uniqueness is checked first,
-/// then the logic solver verifies the puzzle is solvable within the target difficulty.
+/// When `target_difficulty` is `None`, `solver` checks uniqueness.
+/// When `target_difficulty` is `Some(target)`, the logic solver has to solve
+/// the puzzle within the target difficulty. That proves uniqueness as well,
+/// since its deductions are all forced.
 fn is_removal_ok(
     puzzle: &Puzzle,
     solver: &dyn Solver,
     target_difficulty: Option<Difficulty>,
 ) -> bool {
-    if solver.solve(puzzle, 2).len() != 1 {
-        return false;
-    }
-    if let Some(target) = target_difficulty {
-        let result = LogicSolver.solve_with_difficulty(puzzle, 1);
-        matches!(result.difficulty, Some(d) if d <= target)
-    } else {
-        true
+    let is_unique = || solver.solve(puzzle, 2).len() == 1;
+    let is_within = |max| LogicSolver.solve_within(puzzle, max).difficulty.is_some();
+    match target_difficulty {
+        None => is_unique(),
+        // On a puzzle with several solutions, the forcing chains take longer
+        // to find nothing than `solver` takes to find two solutions. From 8×8
+        // on that no longer pays: ruling out a second one can take minutes.
+        Some(Difficulty::Master) if puzzle.board.n() < 8 => {
+            is_unique() && is_within(Difficulty::Master)
+        }
+        Some(target) => is_within(target),
     }
 }
 
@@ -182,6 +186,8 @@ impl std::error::Error for GenerateError {}
 /// Parameters for puzzle generation.
 pub struct GeneratorParams {
     pub n: usize,
+    /// Checks uniqueness, where solving the puzzle within the target
+    /// difficulty doesn't prove it anyway.
     pub solver: Box<dyn Solver>,
     pub sampler_params: latin_sampler::SamplerParams,
     pub target_difficulty: Option<Difficulty>,
@@ -551,16 +557,25 @@ mod tests {
 
     #[test]
     fn generate_with_target_difficulty_unique_solution() {
-        let params = GeneratorParams::new(5)
-            .with_target_difficulty(Difficulty::Hard)
-            .with_max_attempts(50);
-        let mut rng = ChaCha20Rng::seed_from_u64(0);
-        let (puzzle, solution, difficulty) =
-            generate(&mut rng, &params).expect("should find a Hard puzzle with a unique solution");
-        assert_eq!(difficulty, Some(Difficulty::Hard));
-        let bt_solutions = BacktrackingSolver.solve(&puzzle, 2);
-        assert_eq!(bt_solutions.len(), 1);
-        assert_eq!(bt_solutions[0], solution);
+        for (n, target) in [
+            (4, Difficulty::Easy),
+            (4, Difficulty::Medium),
+            (5, Difficulty::Hard),
+            (5, Difficulty::Expert),
+            (5, Difficulty::Master),
+        ] {
+            let params = GeneratorParams::new(n)
+                .with_target_difficulty(target)
+                .with_max_attempts(50);
+            for seed in 0..3 {
+                let mut rng = ChaCha20Rng::seed_from_u64(seed);
+                let (puzzle, solution, difficulty) =
+                    generate(&mut rng, &params).expect("should find a puzzle at the target");
+                assert_eq!(difficulty, Some(target), "seed {seed}");
+                let bt_solutions = BacktrackingSolver.solve(&puzzle, 2);
+                assert_eq!(bt_solutions, [solution], "{target}, seed {seed}");
+            }
+        }
     }
 
     #[test]

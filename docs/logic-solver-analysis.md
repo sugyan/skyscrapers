@@ -26,8 +26,9 @@ Two complementary views:
 
 ## Implemented Techniques
 
-The solver dispatches the techniques below in roughly tier order. Two
-notes on dispatch ordering that aren't visible from the table:
+The solver dispatches the techniques below in tier order, which
+`solve_within` relies on. Some notes on dispatch ordering that aren't
+visible from the table:
 
 - `XyChain` is capped at length 3, i.e. it only finds the classic
   XY-Wing. It is searched before `AlsXz` so genuine XY-Wings are

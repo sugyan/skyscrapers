@@ -15,8 +15,8 @@ pub(crate) mod xy_chain;
 #[cfg(feature = "analysis-hooks")]
 use super::analysis_hooks;
 #[cfg(feature = "analysis-hooks")]
-use super::difficulty::{Action, Difficulty};
-use super::difficulty::{Step, Technique};
+use super::difficulty::Action;
+use super::difficulty::{Difficulty, Step, Technique};
 use super::state::SolveState;
 
 /// Result of attempting a technique.
@@ -29,7 +29,8 @@ pub(crate) enum TechniqueResult {
     Contradiction,
 }
 
-/// The ordered list of techniques to try.
+/// The ordered list of techniques to try, from the easiest tier to the
+/// hardest, which [`apply_next_technique`] relies on.
 pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::NakedSingles,
     Technique::HiddenSingles,
@@ -46,9 +47,12 @@ pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::FullForcingChain,
 ];
 
-/// Try all techniques in order. Returns the first one that makes progress.
-pub(crate) fn apply_next_technique(state: &mut SolveState) -> TechniqueResult {
+/// Try the techniques up to the tier `max` in order. Returns the first one that makes progress.
+pub(crate) fn apply_next_technique(state: &mut SolveState, max: Difficulty) -> TechniqueResult {
     for &technique in TECHNIQUES {
+        if technique.difficulty() > max {
+            break;
+        }
         #[cfg(feature = "analysis-hooks")]
         if analysis_hooks::is_disabled(technique) {
             continue;
@@ -191,4 +195,14 @@ pub(crate) fn apply_step(state: &mut SolveState, step: &Step) -> bool {
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn techniques_go_from_the_easiest_tier_to_the_hardest() {
+        assert!(TECHNIQUES.is_sorted_by_key(|t| t.difficulty()));
+    }
 }

@@ -12,6 +12,8 @@ Backtracking solver with constraint propagation and MRV (Minimum Remaining Value
 
 Applies human-traceable techniques in order of difficulty. Does not use backtracking — if no technique can make progress, the puzzle is reported as unsolvable. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
 
+`solve_within(&puzzle, max)` only uses the techniques up to the difficulty `max`. That tells faster than a rating whether a puzzle is too hard.
+
 #### Techniques (in application order)
 
 | Technique | Difficulty | Description |

@@ -80,7 +80,7 @@ make, and the solvers rely on them, so check a deserialized puzzle with
 The generator has two stages:
 
 1. **Stage A:** Generate a solution via `latin-sampler`, convert to `Solution`, derive full board + all clues
-2. **Stage B:** Greedy removal of board cells and clues while preserving uniqueness. Board cells are removed first, then clues (two-phase strategy; may be changed to mixed strategy in the future)
+2. **Stage B:** Greedy removal of board cells and clues while preserving uniqueness. Board cells are removed first, then clues (two-phase strategy; may be changed to mixed strategy in the future). With a target difficulty, the logic solver has to stay within it, which proves uniqueness as well
 
 ### API (skyscrapers-generator)
 
@@ -100,6 +100,7 @@ the hardest tier it needed. It backs both the difficulty rating on generated
 puzzles and the player's hint button.
 
 - `solve_with_difficulty(puzzle, limit) -> SolveResult` — full solve with a step trace. Without a solution, `SolveResult::contradiction` tells a puzzle with no solution apart from one the solver got stuck on
+- `solve_within(puzzle, max) -> SolveResult` — the same with the techniques up to a tier only, used for a target difficulty
 - `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, used for hints
 
 `skyscrapers_solver::unique_solution(puzzle)` combines the two solvers to find a

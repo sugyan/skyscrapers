@@ -50,7 +50,16 @@ impl LogicSolver {
                 contradiction: false,
             };
         }
+        self.solve_within(puzzle, Difficulty::Master)
+    }
 
+    /// Solve the puzzle with the techniques of `max` and the easier tiers
+    /// only, and get stuck where it needs a harder one.
+    ///
+    /// Tells faster than a rating whether a puzzle is too hard. The steps are
+    /// those of [`Self::solve_with_difficulty`] as far as they go, so a puzzle
+    /// solved here has the same rating there.
+    pub fn solve_within(&self, puzzle: &Puzzle, max: Difficulty) -> SolveResult {
         let Some(mut state) = SolveState::new(puzzle) else {
             return SolveResult {
                 solutions: Vec::new(),
@@ -93,7 +102,7 @@ impl LogicSolver {
                 }
             }
 
-            match apply_next_technique(&mut state) {
+            match apply_next_technique(&mut state, max) {
                 TechniqueResult::Progress(step) => {
                     let technique = step.technique;
                     steps.push(step);
@@ -187,7 +196,7 @@ impl LogicSolver {
         }
 
         loop {
-            match apply_next_technique(&mut state) {
+            match apply_next_technique(&mut state, Difficulty::Master) {
                 TechniqueResult::Progress(step) => {
                     if is_step_absorbed(&step, board, user_candidates) {
                         continue;
@@ -646,5 +655,30 @@ mod tests {
         // A finished board has no hint left to give.
         let after = LogicSolver.next_step_with_candidates(&puzzle, &board, Some(&marks));
         assert_eq!(after, None);
+    }
+
+    #[test]
+    fn solve_within_stops_at_the_tier() {
+        // The n=4 seed=13 puzzle from above, which is Hard.
+        let puzzle = build_puzzle_with_clues(
+            4,
+            &[(2, 1, 2), (3, 0, 1)],
+            &[(1, 2)],
+            &[(3, 2)],
+            &[(2, 1)],
+            &[],
+        );
+        let full = LogicSolver.solve_with_difficulty(&puzzle, 1);
+
+        let hard = LogicSolver.solve_within(&puzzle, Difficulty::Hard);
+        assert_eq!(hard.difficulty, Some(Difficulty::Hard));
+        assert_eq!(hard.solutions, full.solutions);
+        assert_eq!(hard.steps, full.steps);
+
+        let medium = LogicSolver.solve_within(&puzzle, Difficulty::Medium);
+        assert_eq!(medium.difficulty, None);
+        assert!(medium.solutions.is_empty() && !medium.contradiction);
+        assert!(full.steps.starts_with(&medium.steps));
+        assert!(medium.steps.len() < full.steps.len());
     }
 }
