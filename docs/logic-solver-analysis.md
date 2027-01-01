@@ -50,6 +50,23 @@ visible from the table:
   them from being absorbed by the Expert-tier `PermutationEnumeration` /
   `AlsXz` passes.
 
+Where no technique makes progress, the solver goes on with a **last
+resort** (`forcing_chain::apply_last_resort`), which takes the two forcing
+chains further. It looks for one value to rule out, in this order:
+
+1. `SimpleForcingChain` in the cells with four or more candidates, which
+   the technique itself leaves out.
+2. `FullForcingChain` in the same cells.
+3. `FullForcingChain` in every cell, with `SimpleForcingChain` as part of
+   the propagation: an assumption inside the assumption.
+
+Each step is reported as the technique it takes further, so these puzzles
+rate Master. Because it only runs where the solver would otherwise give up,
+it changes neither the steps nor the rating of any other puzzle. Two places
+go without it: `solve_within`, with which the generator checks a target
+difficulty, and every solve with a technique disabled, because it would
+stand in for that technique.
+
 Difficulty is the tier of the hardest technique the solve actually
 needs, ranked by `Technique::difficulty()` (not by enum declaration
 order), so an Expert technique can never be masked by a lower-tier one.
@@ -68,8 +85,8 @@ order), so an Expert technique can never be masked by a lower-tier one.
 | AlsXz | Expert | Two almost locked sets + restricted common candidate (size ≥ 2). Includes the size-2 ALS patterns that longer bivalue chains form, now that XyChain is capped at the XY-Wing |
 | PermutationEnumeration | Expert | Single-clue permutation check on a non-trivial line |
 | DualCluePermutation | Expert | Both opposing clues simultaneously |
-| SimpleForcingChain | Master | Assumption + basic propagation |
-| FullForcingChain | Master | Assumption + full propagation |
+| SimpleForcingChain | Master | Assumption in a cell with 2–3 candidates + basic propagation |
+| FullForcingChain | Master | Assumption in a cell with 2–3 candidates + full propagation |
 
 `SimplePermutation` and `PermutationEnumeration` are two separate
 dispatchable techniques backed by the same `permutation` module:
@@ -129,50 +146,53 @@ outcomes are unaffected).
 
 ## Batch Test Results (seeds 0-99, 100 seeds per size)
 
-| n | Easy | Medium | Hard | Expert | Master | Unsolved | Success |
-|---|------|--------|------|--------|--------|----------|---------|
-| 4 | 7 | 13 | 75 | 1 | 4 | 0 | 100% |
-| 5 | 0 | 1 | 72 | 8 | 19 | 0 | 100% |
-| 6 | 0 | 0 | 28 | 20 | 50 | 2 | 98% |
-| 7 | 0 | 0 | 0 | 16 | 75 | 9 | 91% |
+The number in brackets is how many of the Master puzzles took the
+solver's last resort: the techniques alone get stuck on them.
+
+| n | Easy | Medium | Hard | Expert | Master (last resort) | Unsolved |
+|---|------|--------|------|--------|----------------------|----------|
+| 4 | 7 | 13 | 75 | 1 | 4 (0) | 0 |
+| 5 | 0 | 1 | 72 | 8 | 19 (0) | 0 |
+| 6 | 0 | 0 | 28 | 20 | 52 (2) | 0 |
+| 7 | 0 | 0 | 0 | 16 | 84 (9) | 0 |
 
 ## Technique Usage (total step count across 100 seeds per size)
 
 | Technique | n=4 | n=5 | n=6 | n=7 |
 |-----------|-----|-----|-----|-----|
-| NakedSingles | 1075 | 1657 | 2317 | 2921 |
+| NakedSingles | 1075 | 1657 | 2373 | 3216 |
 | CluePruning | 378 | 646 | 948 | 1333 |
-| HiddenSingles | 300 | 613 | 921 | 1122 |
-| PrefixPermutation | 168 | 307 | 623 | 790 |
-| SimplePermutation | 33 | 199 | 375 | 526 |
-| VisibilityAnalysis | 51 | 107 | 116 | 99 |
-| PermutationEnumeration | — | 27 | 223 | 748 |
-| NakedSets | 11 | 70 | 116 | 149 |
-| XyChain | 9 | 16 | 13 | 16 |
-| AlsXz | 4 | 44 | 63 | 100 |
-| XWing | 4 | 33 | 74 | 103 |
-| SimpleForcingChain | 5 | 28 | 118 | 143 |
-| FullForcingChain | 1 | 20 | 75 | 274 |
-| DualCluePermutation | — | 4 | 15 | 35 |
+| HiddenSingles | 300 | 613 | 932 | 1193 |
+| PrefixPermutation | 168 | 307 | 629 | 827 |
+| SimplePermutation | 33 | 199 | 383 | 569 |
+| VisibilityAnalysis | 51 | 107 | 119 | 104 |
+| PermutationEnumeration | — | 27 | 230 | 802 |
+| NakedSets | 11 | 70 | 120 | 176 |
+| XyChain | 9 | 16 | 13 | 17 |
+| AlsXz | 4 | 44 | 64 | 117 |
+| XWing | 4 | 33 | 75 | 109 |
+| SimpleForcingChain | 5 | 28 | 121 | 162 |
+| FullForcingChain | 1 | 20 | 90 | 363 |
+| DualCluePermutation | — | 4 | 15 | 45 |
 
 ## Technique Usage (puzzles in which it appears across 100 seeds per size)
 
 | Technique | n=4 | n=5 | n=6 | n=7 |
 |-----------|-----|-----|-----|-----|
-| NakedSingles | 100 | 100 | 98 | 97 |
+| NakedSingles | 100 | 100 | 100 | 100 |
 | CluePruning | 100 | 100 | 100 | 100 |
-| HiddenSingles | 85 | 99 | 99 | 97 |
-| PrefixPermutation | 78 | 98 | 100 | 99 |
-| SimplePermutation | 23 | 79 | 95 | 94 |
-| VisibilityAnalysis | 47 | 72 | 63 | 61 |
+| HiddenSingles | 85 | 99 | 100 | 100 |
+| PrefixPermutation | 78 | 98 | 100 | 100 |
+| SimplePermutation | 23 | 79 | 97 | 100 |
+| VisibilityAnalysis | 47 | 72 | 65 | 65 |
 | PermutationEnumeration | — | 16 | 65 | 98 |
-| NakedSets | 10 | 46 | 67 | 78 |
-| XyChain | 7 | 15 | 11 | 14 |
-| AlsXz | 2 | 18 | 37 | 53 |
-| XWing | 4 | 30 | 51 | 66 |
-| SimpleForcingChain | 4 | 16 | 39 | 52 |
-| FullForcingChain | 1 | 10 | 40 | 73 |
-| DualCluePermutation | — | 3 | 11 | 25 |
+| NakedSets | 10 | 46 | 69 | 83 |
+| XyChain | 7 | 15 | 11 | 15 |
+| AlsXz | 2 | 18 | 38 | 59 |
+| XWing | 4 | 30 | 52 | 69 |
+| SimpleForcingChain | 4 | 16 | 41 | 58 |
+| FullForcingChain | 1 | 10 | 40 | 75 |
+| DualCluePermutation | — | 3 | 11 | 27 |
 
 ## Difficulty Texture (n=5, 100 seeds per tier)
 
@@ -261,7 +281,7 @@ _Reference — the puzzle that first motivated this metric_: `seed=20260702` →
    ways.** `PrefixPermutation` — the cheap forward (prefix-only)
    deduction — fires in 78–100% of puzzles and claims most single-clue
    eliminations at Hard. `SimplePermutation` mops up the residual trivial
-   lines it doesn't (23% at n=4, ~79–95% at n=5..7), and
+   lines it doesn't (23% at n=4, 79–100% at n=5..7), and
    `PermutationEnumeration` handles the non-trivial enumerations that
    genuinely need Expert (up to ~98% at n=7). The three-label split keeps
    forward and trivial clue reasoning at Hard and lets only non-trivial
@@ -271,7 +291,7 @@ _Reference — the puzzle that first motivated this metric_: `seed=20260702` →
 
 3. **`AlsXz` is the primary Expert-tier workhorse.** It absorbed the
    longer-chain eliminations that `XyChain` used to report, rising from
-   a few % at n=4 to ~53% of n=7 puzzles, and it is load-bearing
+   a few % at n=4 to ~59% of n=7 puzzles, and it is load-bearing
    wherever it fires (a large share of Expert puzzles reclassify upward
    when it is disabled). It never appears in Hard puzzles, confirming
    the tier separation.
@@ -285,24 +305,24 @@ _Reference — the puzzle that first motivated this metric_: `seed=20260702` →
    large fraction of puzzles) and is the main reason some n=4 puzzles
    register as Medium rather than Hard.
 
-6. **Unsolvable puzzles** (no logical solve at depth 1 even with all
-   techniques) appear only at n=6 (a couple) and n=7 (a handful) — the
-   puzzles where even `FullForcingChain` cannot finish without nested
-   assumptions.
+6. **Some puzzles are beyond the techniques**, and only the last resort
+   finishes them: without a target difficulty, a couple at n=6 and a
+   handful at n=7. It has finished every puzzle tried so far: of the 74
+   among about 8,000 seeds at n=4 to 8, 65 only needed the cells with more
+   candidates, and 9 an assumption inside an assumption. Should it ever get
+   stuck as well, `generate` tries another puzzle, so that hints can lead
+   to the end.
 
-   The depth-1, non-recursive forcing chains are mildly **order-sensitive**:
-   they only inspect 2–3 candidate cells, so a sound but *earlier*
-   elimination (e.g. from `PrefixPermutation` at Hard, before the chains
-   run) can reshape the mid-solve candidate structure enough that the
-   specific assumption which would have cracked a borderline puzzle is no
-   longer reachable at depth 1. Introducing `PrefixPermutation` nudged one
-   n=7 baseline puzzle (seed 87) across this boundary — it now reports
-   Unsolved where it previously finished at Master. This is a completeness
-   artifact of the depth-1 solver, not a soundness issue: every step
-   remains sound, the puzzle stays uniquely solvable (the backtracking
-   solver finds its single solution), and shipped puzzles are unaffected —
-   target-difficulty generation only accepts puzzles the logic solver
-   fully solves (`is_removal_ok`).
+   Target-driven puzzles never need it, since `is_removal_ok` only accepts
+   what the techniques solve on their own.
+
+   Where the techniques get stuck is mildly **order-sensitive**: the
+   forcing chains only inspect 2–3 candidate cells, so a sound but
+   *earlier* elimination (e.g. from `PrefixPermutation` at Hard, before the
+   chains run) can reshape the mid-solve candidate structure enough that
+   the specific assumption which would have cracked a borderline puzzle is
+   no longer within their reach. Introducing `PrefixPermutation` nudged one
+   n=7 baseline puzzle (seed 87) across this boundary.
 
 7. **Texture varies widely inside a single tier** (see Difficulty
    Texture). At n=5 Hard, forced top-tier stalls range 1–8 (median 3,

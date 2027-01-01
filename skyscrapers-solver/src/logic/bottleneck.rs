@@ -38,8 +38,9 @@ pub struct BottleneckRound {
 /// Result of the bottleneck-count analysis for a single puzzle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BottleneckProfile {
-    /// The hardest tier the logic solver needed, or `None` if it could not
-    /// solve the puzzle (in which case `rounds` is empty and `solved` false).
+    /// The hardest tier the logic solver needed, or `None` if its techniques
+    /// alone, without the last resort, could not solve the puzzle (in which
+    /// case `rounds` is empty and `solved` false).
     pub top_tier: Option<Difficulty>,
     /// One entry per bottleneck round, in solve order.
     pub rounds: Vec<BottleneckRound>,
@@ -108,10 +109,13 @@ fn placed(state: &SolveState) -> usize {
 /// Compute the bottleneck profile for `puzzle`.
 ///
 /// See the module docs for the round semantics. Returns an empty profile when
-/// the logic solver cannot solve the puzzle or the state is contradictory.
+/// the techniques alone cannot solve the puzzle or the state is contradictory.
 pub fn compute_bottlenecks(puzzle: &Puzzle) -> BottleneckProfile {
     // 1. Determine the top tier the logic solver needs.
-    let Some(top) = LogicSolver.solve_with_difficulty(puzzle, 1).difficulty else {
+    let Some(top) = LogicSolver
+        .solve_within(puzzle, Difficulty::Master)
+        .difficulty
+    else {
         return BottleneckProfile::empty();
     };
 

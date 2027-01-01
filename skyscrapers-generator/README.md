@@ -11,6 +11,8 @@ Generation runs in two stages:
 
 When `GeneratorParams::with_target_difficulty(...)` is set, a removal is kept only if the logic solver still solves the puzzle within the requested `Difficulty`, which proves uniqueness as well. Stage A/B are retried with fresh Latin squares until a puzzle matching the difficulty is produced, or until `max_attempts` is exhausted (returns `GenerateError::MaxAttemptsExceeded`).
 
+Without it, they are retried only if the logic solver gets stuck on the puzzle, so that its hints can lead to the end of every puzzle.
+
 ## API
 
 ```rust
@@ -29,7 +31,7 @@ Key items:
 - `solution_from_latin_square(&LatinSquare) -> Solution` — converts a 0-based `LatinSquare` to a 1-based `Solution`.
 - `derive_clues(&Solution) -> Clues` — thin convenience wrapper around `Clues::from_solution`.
 - `GeneratorParams::new(n)` plus builders `with_solver`, `with_target_difficulty`, `with_max_attempts`.
-- `generate(rng, &params) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError>` — the third element is the difficulty the logic solver rated the generated puzzle at (`None` when it is harder than the logic solver can rate).
+- `generate(rng, &params) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError>` — the third element is the difficulty the logic solver rated the generated puzzle at (`None` only if it got stuck on `max_attempts` puzzles in a row, without a target difficulty).
 
 ## WebAssembly
 

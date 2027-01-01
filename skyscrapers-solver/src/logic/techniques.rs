@@ -29,8 +29,17 @@ pub(crate) enum TechniqueResult {
     Contradiction,
 }
 
+/// How far a solve goes before it counts as stuck.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Reach {
+    /// The techniques of a tier and the easier ones.
+    UpTo(Difficulty),
+    /// Every technique, and after them [`forcing_chain::apply_last_resort`].
+    LastResort,
+}
+
 /// The ordered list of techniques to try, from the easiest tier to the
-/// hardest, which [`apply_next_technique`] relies on.
+/// hardest, which [`Reach::UpTo`] relies on.
 pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::NakedSingles,
     Technique::HiddenSingles,
@@ -47,11 +56,11 @@ pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::FullForcingChain,
 ];
 
-/// Try the techniques up to the tier `max` in order. Returns the first one that makes progress.
-pub(crate) fn apply_next_technique(state: &mut SolveState, max: Difficulty) -> TechniqueResult {
+/// Try the techniques within `reach` in order. Returns the first one that makes progress.
+pub(crate) fn apply_next_technique(state: &mut SolveState, reach: Reach) -> TechniqueResult {
     for &technique in TECHNIQUES {
-        if technique.difficulty() > max {
-            break;
+        if matches!(reach, Reach::UpTo(max) if technique.difficulty() > max) {
+            return TechniqueResult::NoProgress;
         }
         #[cfg(feature = "analysis-hooks")]
         if analysis_hooks::is_disabled(technique) {
@@ -63,7 +72,12 @@ pub(crate) fn apply_next_technique(state: &mut SolveState, max: Difficulty) -> T
             _ => return result,
         }
     }
-    TechniqueResult::NoProgress
+    match reach {
+        Reach::UpTo(_) => TechniqueResult::NoProgress,
+        #[cfg(feature = "analysis-hooks")]
+        Reach::LastResort if analysis_hooks::any_disabled() => TechniqueResult::NoProgress,
+        Reach::LastResort => forcing_chain::apply_last_resort(state),
+    }
 }
 
 pub(crate) fn apply_technique(technique: Technique, state: &mut SolveState) -> TechniqueResult {
@@ -113,6 +127,19 @@ pub(crate) fn propagate(state: &mut SolveState) -> bool {
         Technique::DualCluePermutation,
     ];
     propagate_with(state, FULL_TECHNIQUES)
+}
+
+/// Run all techniques except FullForcingChain in a loop until no more progress.
+/// Used by [`forcing_chain::apply_last_resort`] for an assumption inside the
+/// assumption.
+/// Returns false if a contradiction is detected.
+pub(crate) fn propagate_with_simple_chain(state: &mut SolveState) -> bool {
+    let techniques: Vec<Technique> = TECHNIQUES
+        .iter()
+        .copied()
+        .filter(|&t| t != Technique::FullForcingChain)
+        .collect();
+    propagate_with(state, &techniques)
 }
 
 /// Repeatedly apply the given techniques in order until no technique makes progress.

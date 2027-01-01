@@ -10,9 +10,11 @@ Backtracking solver with constraint propagation and MRV (Minimum Remaining Value
 
 ### LogicSolver
 
-Applies human-traceable techniques in order of difficulty. Does not use backtracking — if no technique can make progress, the puzzle is reported as unsolvable. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
+Applies human-traceable techniques in order of difficulty. Does not use backtracking. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
 
-`solve_within(&puzzle, max)` only uses the techniques up to the difficulty `max`. That tells faster than a rating whether a puzzle is too hard.
+Where no technique makes progress, a last resort takes the two forcing chains further: to the cells with more candidates, and then to an assumption inside the assumption. Its steps count as forcing chains, so a puzzle that needs it rates Master. A puzzle that it can't finish either is reported as unsolved.
+
+`solve_within(&puzzle, max)` only uses the techniques up to the difficulty `max`, without the last resort. That tells faster than a rating whether a puzzle is too hard.
 
 #### Techniques (in application order)
 
@@ -28,8 +30,8 @@ Applies human-traceable techniques in order of difficulty. Does not use backtrac
 | ALS-XZ | Expert | Two almost locked sets with a restricted common candidate |
 | PermutationEnumeration | Expert | Enumerate valid permutations for a single clue |
 | DualCluePermutation | Expert | Enumerate permutations using both opposing clues |
-| SimpleForcingChain | Master | Assume a candidate, propagate with basic techniques |
-| FullForcingChain | Master | Assume a candidate, propagate with all techniques |
+| SimpleForcingChain | Master | Assume a candidate of a cell that has two or three, propagate with basic techniques |
+| FullForcingChain | Master | The same, but propagate with all techniques except the forcing chains |
 
 #### Difficulty levels
 
@@ -43,7 +45,7 @@ See [docs/logic-solver-analysis.md](https://github.com/sugyan/skyscrapers/blob/m
 
 ## unique_solution
 
-`unique_solution(&puzzle)` returns a puzzle's solution when it has exactly one. It runs the logic solver first, and the backtracking solver only when the logic solver gets stuck. The backtracking search has no time limit, so a puzzle the logic solver gets stuck on can take seconds on 8×8.
+`unique_solution(&puzzle)` returns a puzzle's solution when it has exactly one. It runs the logic solver first, without the last resort, and the backtracking solver only when the logic solver gets stuck. The backtracking search has no time limit, so a puzzle the logic solver gets stuck on can take seconds on 8×8.
 
 ## Benchmarks
 

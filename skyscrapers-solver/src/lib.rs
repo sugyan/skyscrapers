@@ -24,12 +24,13 @@ pub trait Solver {
 /// it reaches is the only one, and a contradiction it runs into proves that
 /// there is none. Only a puzzle it gets stuck on goes to the backtracking
 /// solver, which has no time limit: ruling out a second solution can take it
-/// seconds on 8×8.
+/// seconds on 8×8. The logic solver's last resort stays out of this, because
+/// on a puzzle with several solutions it takes seconds to find nothing.
 ///
 /// Expects a well-formed puzzle; check a deserialized one with
 /// [`Puzzle::validate`] first.
 pub fn unique_solution(puzzle: &Puzzle) -> Option<Solution> {
-    let result = LogicSolver.solve_with_difficulty(puzzle, 1);
+    let result = LogicSolver.solve_within(puzzle, Difficulty::Master);
     if let Some(solution) = result.solutions.into_iter().next() {
         return Some(solution);
     }
@@ -77,7 +78,7 @@ mod tests {
     #[test]
     fn unique_solution_searches_when_logic_solver_gets_stuck() {
         // Generated with n=5, seed=159: it has one solution, but the logic
-        // solver gets stuck on it.
+        // solver gets stuck on it without its last resort.
         let mut clues = Clues::new_all_none(5);
         clues.set_top(1, Some(3));
         clues.set_top(2, Some(4));
@@ -90,7 +91,7 @@ mod tests {
             board: Board::new_empty(5),
             clues,
         };
-        let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
+        let result = LogicSolver.solve_within(&puzzle, Difficulty::Master);
         assert!(result.solutions.is_empty() && !result.contradiction);
 
         let sol = Solution::new(

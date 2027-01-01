@@ -15,7 +15,7 @@ use skyscrapers_core::{Puzzle, Solution};
 use crate::Solver;
 use difficulty::{Action, Difficulty, Reason, Step, Technique};
 use state::SolveState;
-use techniques::{TechniqueResult, apply_next_technique};
+use techniques::{Reach, TechniqueResult, apply_next_technique};
 
 /// Result of solving with the logic solver.
 pub struct SolveResult {
@@ -30,8 +30,10 @@ pub struct SolveResult {
 
 /// A solver that uses human-like logical techniques.
 ///
-/// Applies techniques in order of difficulty. Does not use backtracking;
-/// if no technique can make progress, the puzzle is reported as unsolvable.
+/// Applies techniques in order of difficulty. Does not use backtracking.
+/// Where no technique makes progress, a last resort takes the two forcing
+/// chains further, and reports what it rules out as theirs. If that finds
+/// nothing either, the puzzle is reported as unsolved.
 pub struct LogicSolver;
 
 impl LogicSolver {
@@ -50,16 +52,21 @@ impl LogicSolver {
                 contradiction: false,
             };
         }
-        self.solve_within(puzzle, Difficulty::Master)
+        Self::run(puzzle, Reach::LastResort)
     }
 
     /// Solve the puzzle with the techniques of `max` and the easier tiers
-    /// only, and get stuck where it needs a harder one.
+    /// only, and get stuck where it needs a harder one. Leaves out the last
+    /// resort even for [`Difficulty::Master`].
     ///
     /// Tells faster than a rating whether a puzzle is too hard. The steps are
     /// those of [`Self::solve_with_difficulty`] as far as they go, so a puzzle
     /// solved here has the same rating there.
     pub fn solve_within(&self, puzzle: &Puzzle, max: Difficulty) -> SolveResult {
+        Self::run(puzzle, Reach::UpTo(max))
+    }
+
+    fn run(puzzle: &Puzzle, reach: Reach) -> SolveResult {
         let Some(mut state) = SolveState::new(puzzle) else {
             return SolveResult {
                 solutions: Vec::new(),
@@ -102,7 +109,7 @@ impl LogicSolver {
                 }
             }
 
-            match apply_next_technique(&mut state, max) {
+            match apply_next_technique(&mut state, reach) {
                 TechniqueResult::Progress(step) => {
                     let technique = step.technique;
                     steps.push(step);
@@ -196,7 +203,7 @@ impl LogicSolver {
         }
 
         loop {
-            match apply_next_technique(&mut state, Difficulty::Master) {
+            match apply_next_technique(&mut state, Reach::LastResort) {
                 TechniqueResult::Progress(step) => {
                     if is_step_absorbed(&step, board, user_candidates) {
                         continue;
@@ -278,6 +285,7 @@ mod tests {
     use skyscrapers_core::{Board, Clues, Puzzle, Solution};
 
     use super::*;
+    use crate::BacktrackingSolver;
 
     #[test]
     fn solve_full_board() {
@@ -604,21 +612,17 @@ mod tests {
         );
     }
 
-    #[test]
-    fn hints_alone_finish_a_puzzle() {
-        // Before any technique runs, these clues settle col 2, (0,3) and
-        // row 1, and those in turn settle (2,3) and (3,3). Hints have to
-        // place these ten cells too, and before the rest, which are naked
-        // singles only once these are on the board.
-        let puzzle = build_puzzle_with_clues(4, &[], &[(2, 4), (3, 1)], &[], &[], &[(1, 4)]);
-        let solution = [[3, 2, 1, 4], [4, 3, 2, 1], [1, 4, 3, 2], [2, 1, 4, 3]];
+    /// Play `puzzle` by applying one hint after the other, until the board is
+    /// full.
+    fn play_hints(puzzle: &Puzzle) -> Board {
+        let n = puzzle.board.n();
         let mut board = puzzle.board.clone();
-        let mut marks = vec![vec![vec![1, 2, 3, 4]; 4]; 4];
+        let mut marks = vec![vec![(1..=n as u8).collect::<Vec<u8>>(); n]; n];
 
         // Each hint places a value or takes out a mark, so this many are
         // enough.
-        for _ in 0..4 * 4 * 4 {
-            if (0..4).all(|r| (0..4).all(|c| board.get(r, c).is_some())) {
+        for _ in 0..n * n * n {
+            if (0..n).all(|r| (0..n).all(|c| board.get(r, c).is_some())) {
                 break;
             }
             // Like the web app, leave out the marks that a placed value in
@@ -626,12 +630,12 @@ mod tests {
             for (r, row) in marks.iter_mut().enumerate() {
                 for (c, cell) in row.iter_mut().enumerate() {
                     cell.retain(|&v| {
-                        (0..4).all(|i| board.get(r, i) != Some(v) && board.get(i, c) != Some(v))
+                        (0..n).all(|i| board.get(r, i) != Some(v) && board.get(i, c) != Some(v))
                     });
                 }
             }
             let (step, _) = LogicSolver
-                .next_step_with_candidates(&puzzle, &board, Some(&marks))
+                .next_step_with_candidates(puzzle, &board, Some(&marks))
                 .expect("there should be a hint while a cell is open");
             if let Reason::SingleCandidate { row, col } = step.reason {
                 assert_eq!(marks[row][col].len(), 1, "marks at ({row},{col})");
@@ -646,15 +650,79 @@ mod tests {
             }
         }
 
+        // A finished board has no hint left to give.
+        let after = LogicSolver.next_step_with_candidates(puzzle, &board, Some(&marks));
+        assert_eq!(after, None);
+        board
+    }
+
+    #[test]
+    fn hints_alone_finish_a_puzzle() {
+        // Before any technique runs, these clues settle col 2, (0,3) and
+        // row 1, and those in turn settle (2,3) and (3,3). Hints have to
+        // place these ten cells too, and before the rest, which are naked
+        // singles only once these are on the board.
+        let puzzle = build_puzzle_with_clues(4, &[], &[(2, 4), (3, 1)], &[], &[], &[(1, 4)]);
+        let solution = [[3, 2, 1, 4], [4, 3, 2, 1], [1, 4, 3, 2], [2, 1, 4, 3]];
+        let board = play_hints(&puzzle);
         for (r, row) in solution.iter().enumerate() {
             for (c, &value) in row.iter().enumerate() {
                 assert_eq!(board.get(r, c), Some(value), "({r},{c})");
             }
         }
+    }
 
-        // A finished board has no hint left to give.
-        let after = LogicSolver.next_step_with_candidates(&puzzle, &board, Some(&marks));
-        assert_eq!(after, None);
+    /// Two generated puzzles that only the last resort gets through. Between
+    /// them they need all it has: assumptions in the cells that the
+    /// techniques leave out, with both ways to follow them up, for n=5
+    /// seed=3611, and an assumption inside an assumption for n=5 seed=159.
+    fn puzzles_beyond_the_techniques() -> [Puzzle; 2] {
+        [
+            build_puzzle_with_clues(
+                5,
+                &[],
+                &[(1, 2), (2, 2)],
+                &[(0, 3), (3, 3)],
+                &[(2, 3), (4, 2)],
+                &[(0, 2), (1, 3)],
+            ),
+            build_puzzle_with_clues(
+                5,
+                &[],
+                &[(1, 3), (2, 4)],
+                &[(0, 3)],
+                &[(3, 2)],
+                &[(0, 2), (1, 2), (4, 2)],
+            ),
+        ]
+    }
+
+    #[test]
+    fn last_resort_solves_what_the_techniques_cannot() {
+        for puzzle in puzzles_beyond_the_techniques() {
+            let stuck = LogicSolver.solve_within(&puzzle, Difficulty::Master);
+            assert!(stuck.solutions.is_empty() && !stuck.contradiction);
+            assert_eq!(stuck.difficulty, None);
+
+            let solved = LogicSolver.solve_with_difficulty(&puzzle, 1);
+            assert_eq!(solved.solutions.len(), 1);
+            assert_eq!(solved.solutions, BacktrackingSolver.solve(&puzzle, 2));
+            assert_eq!(solved.difficulty, Some(Difficulty::Master));
+            assert!(solved.steps.starts_with(&stuck.steps));
+        }
+    }
+
+    #[test]
+    fn hints_finish_a_puzzle_that_needs_the_last_resort() {
+        for puzzle in puzzles_beyond_the_techniques() {
+            let board = play_hints(&puzzle);
+            let solution = &BacktrackingSolver.solve(&puzzle, 2)[0];
+            for r in 0..5 {
+                for c in 0..5 {
+                    assert_eq!(board.get(r, c), Some(solution.get(r, c)), "({r},{c})");
+                }
+            }
+        }
     }
 
     #[test]

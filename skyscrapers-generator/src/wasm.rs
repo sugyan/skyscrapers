@@ -14,7 +14,7 @@ struct PuzzleResult {
     puzzle: Puzzle,
     solution: Solution,
     /// The difficulty the logic solver rated the generated puzzle at.
-    /// `None` when the puzzle is harder than the logic solver can rate.
+    /// `None` when it got stuck on the puzzle; see [`generate`].
     difficulty: Option<Difficulty>,
 }
 
@@ -25,9 +25,10 @@ struct PuzzleResult {
 /// that target difficulty.
 ///
 /// Returns a JS object with `puzzle`, `solution`, and `difficulty` fields.
-/// `difficulty` is the level the logic solver rated the generated puzzle at,
-/// omitted (`undefined`) when the puzzle is harder than the logic solver can
-/// rate (only possible when no target `difficulty` was requested).
+/// `difficulty` is the level the logic solver rated the generated puzzle at.
+/// It is omitted (`undefined`) in the unlikely case that the logic solver got
+/// stuck on every puzzle tried (only possible when no target `difficulty` was
+/// requested).
 #[wasm_bindgen]
 pub fn generate_puzzle(n: u8, seed: u64, difficulty: Option<String>) -> Result<JsValue, JsError> {
     if !(1..=9).contains(&n) {

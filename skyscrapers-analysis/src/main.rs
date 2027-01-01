@@ -274,6 +274,7 @@ fn main() {
 
 fn batch_difficulty(n: usize, seeds: u64) {
     let mut counts: BTreeMap<String, usize> = Default::default();
+    let mut last_resort = 0usize;
     let mut unsolved = 0usize;
     let mut tech_puzzles: BTreeMap<Technique, usize> = Default::default();
     let mut tech_steps: BTreeMap<Technique, usize> = Default::default();
@@ -299,7 +300,11 @@ fn batch_difficulty(n: usize, seeds: u64) {
         match res.difficulty {
             Some(d) => {
                 *counts.entry(d.to_string()).or_default() += 1;
-                let tech_str: Vec<String> = techs.iter().map(|t| format!("{t:?}")).collect();
+                let mut tech_str: Vec<String> = techs.iter().map(|t| format!("{t:?}")).collect();
+                if needs_last_resort(&puzzle) {
+                    last_resort += 1;
+                    tech_str.push("last resort".to_string());
+                }
                 println!(
                     "seed={:>3}  yes  {:<11}  {}",
                     seed,
@@ -318,6 +323,7 @@ fn batch_difficulty(n: usize, seeds: u64) {
     for (d, c) in &counts {
         println!("  {d}: {c}");
     }
+    println!("  last resort: {last_resort}");
     println!("  unsolved: {unsolved}");
 
     println!("\n=== Technique: puzzles in which it appears ===");
@@ -409,6 +415,15 @@ fn parse_techniques(names: &[String]) -> Result<Vec<Technique>, String> {
             }
         })
         .collect()
+}
+
+/// Whether the techniques alone get stuck on `puzzle`, so that it takes the
+/// solver's last resort.
+fn needs_last_resort(puzzle: &Puzzle) -> bool {
+    LogicSolver
+        .solve_within(puzzle, Difficulty::Master)
+        .difficulty
+        .is_none()
 }
 
 fn solve_baseline(puzzle: &Puzzle) -> (Option<Difficulty>, BTreeSet<Technique>) {
@@ -556,22 +571,17 @@ const TECHNIQUE_ROWS: [Technique; 14] = [
 /// only needs the totals). Mirrors the generation used by `batch_difficulty`.
 struct BatchTotals {
     counts: BTreeMap<Difficulty, usize>,
+    last_resort: usize,
     unsolved: usize,
     gen_failed: usize,
     tech_puzzles: BTreeMap<Technique, usize>,
     tech_steps: BTreeMap<Technique, usize>,
 }
 
-impl BatchTotals {
-    /// Puzzles actually generated (solved into a tier or left unsolved).
-    fn generated(&self) -> usize {
-        self.counts.values().sum::<usize>() + self.unsolved
-    }
-}
-
 fn report_batch(n: usize, samples: u64) -> BatchTotals {
     let mut totals = BatchTotals {
         counts: Default::default(),
+        last_resort: 0,
         unsolved: 0,
         gen_failed: 0,
         tech_puzzles: Default::default(),
@@ -593,7 +603,10 @@ fn report_batch(n: usize, samples: u64) -> BatchTotals {
             *totals.tech_steps.entry(step.technique).or_default() += 1;
         }
         match res.difficulty {
-            Some(d) => *totals.counts.entry(d).or_default() += 1,
+            Some(d) => {
+                *totals.counts.entry(d).or_default() += 1;
+                totals.last_resort += usize::from(needs_last_resort(&puzzle));
+            }
             None => totals.unsolved += 1,
         }
     }
@@ -725,8 +738,11 @@ fn report(samples: u64, yield_attempts: usize, necessity_attempts: usize) {
         samples - 1,
         samples
     );
-    println!("| n | Easy | Medium | Hard | Expert | Master | Unsolved | Success |");
-    println!("|---|------|--------|------|--------|--------|----------|---------|");
+    println!(
+        "The number in brackets is how many of the Master puzzles took the\nsolver's last resort: the techniques alone get stuck on them.\n"
+    );
+    println!("| n | Easy | Medium | Hard | Expert | Master (last resort) | Unsolved |");
+    println!("|---|------|--------|------|--------|----------------------|----------|");
     let mut batch_genfail = 0usize;
     for (n, b) in &batches {
         batch_genfail += b.gen_failed;
@@ -734,26 +750,15 @@ fn report(samples: u64, yield_attempts: usize, necessity_attempts: usize) {
             .iter()
             .map(|d| b.counts.get(d).copied().unwrap_or(0).to_string())
             .collect();
-        // Denominator is puzzles actually generated, so a generation failure
-        // can't silently inflate the success rate.
-        let generated = b.generated();
-        let solved = generated - b.unsolved;
-        let pct = if generated == 0 {
-            0.0
-        } else {
-            solved as f64 / generated as f64 * 100.0
-        };
         println!(
-            "| {n} | {} | {} | {:.0}% |",
+            "| {n} | {} ({}) | {} |",
             tier_cells.join(" | "),
+            b.last_resort,
             b.unsolved,
-            pct
         );
     }
     if batch_genfail > 0 {
-        println!(
-            "\n> Note: {batch_genfail} seed(s) failed generation and are excluded;\n> Success is over puzzles actually generated, not all {samples} seeds."
-        );
+        println!("\n> Note: {batch_genfail} seed(s) failed generation and are excluded.");
     }
 
     print_usage_table("total step count", samples, &batches, &sizes, |b| {
@@ -1151,7 +1156,7 @@ fn bottleneck(n: usize, difficulty: Option<Difficulty>, seeds: Vec<u64>) {
 
         let prof = compute_bottlenecks(&puzzle);
         let Some(tier) = prof.top_tier else {
-            println!("  {seed:>6}  UNSOLVABLE (by logic)");
+            println!("  {seed:>6}  not measured (beyond the techniques)");
             continue;
         };
         // `Difficulty`'s Display ignores fill/width, so stringify before padding.
