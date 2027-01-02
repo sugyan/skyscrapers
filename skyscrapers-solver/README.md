@@ -10,11 +10,9 @@ Backtracking solver with constraint propagation and MRV (Minimum Remaining Value
 
 ### LogicSolver
 
-Applies human-traceable techniques in order of difficulty. Does not use backtracking. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
+Applies human-traceable techniques in order of difficulty. Does not use backtracking — if no technique can make progress, the puzzle is reported as unsolved. Returns the difficulty rating based on the hardest technique required. Every deduction is forced, so a solution it reaches is the only one, and a contradiction it runs into (`SolveResult::contradiction`) proves that the puzzle has no solution.
 
-Where no technique makes progress, a last resort takes the two forcing chains further: to the cells with more candidates, and then to an assumption inside the assumption. Its steps count as forcing chains, so a puzzle that needs it rates Master. A puzzle that it can't finish either is reported as unsolved.
-
-`solve_within(&puzzle, max)` only uses the techniques up to the difficulty `max`, without the last resort. That tells faster than a rating whether a puzzle is too hard.
+`solve_within(&puzzle, max)` only uses the techniques up to the difficulty `max`. That tells faster than a rating whether a puzzle is too hard.
 
 #### Techniques (in application order)
 
@@ -43,13 +41,19 @@ Where no technique makes progress, a last resort takes the two forcing chains fu
 
 See [docs/logic-solver-analysis.md](https://github.com/sugyan/skyscrapers/blob/main/docs/logic-solver-analysis.md) for the full target-yield and technique-necessity analysis.
 
+### Hints
+
+`Hints::next(&puzzle, &board, user_candidates)` returns the next step for somebody who is playing. It remembers the steps that led to the last hint and goes on from there, so keep one `Hints` for as long as a puzzle is played.
+
+Where the techniques get stuck, hints go on with a last resort. It takes the two forcing chains further: to the cells with more candidates, and then to an assumption inside the assumption. That can take seconds, so a rating goes without it.
+
 ## unique_solution
 
-`unique_solution(&puzzle)` returns a puzzle's solution when it has exactly one. It runs the logic solver first, without the last resort, and the backtracking solver only when the logic solver gets stuck. The backtracking search has no time limit, so a puzzle the logic solver gets stuck on can take seconds on 8×8.
+`unique_solution(&puzzle)` returns a puzzle's solution when it has exactly one. It runs the logic solver first, and the backtracking solver only when the logic solver gets stuck. The backtracking search has no time limit, so a puzzle the logic solver gets stuck on can take seconds on 8×8.
 
 ## Benchmarks
 
-`cargo +nightly bench -p skyscrapers-solver`
+`cargo +nightly bench -p skyscrapers-solver --features nightly-bench`
 
 | Solver | n=4 | n=5 | n=6 | n=7 |
 |---|---:|---:|---:|---:|

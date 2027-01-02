@@ -12,9 +12,6 @@
 //! effect. All other techniques in `Technique` are honored, except that hints
 //! offer the cells settled during `new` as `NakedSingles` even when that is
 //! disabled.
-//!
-//! While any technique is disabled, the solver has no last resort. It would
-//! solve nearly every puzzle anyway, and hide which ones need the technique.
 
 #[cfg(feature = "analysis-hooks")]
 use super::difficulty::Technique;
@@ -62,10 +59,4 @@ pub fn clear_disabled() {
 #[inline]
 pub(crate) fn is_disabled(t: Technique) -> bool {
     DISABLED_MASK.with(|cell| cell.get() & technique_bit(t) != 0)
-}
-
-/// Check whether any technique has been disabled on the current thread.
-#[cfg(feature = "analysis-hooks")]
-pub(crate) fn any_disabled() -> bool {
-    DISABLED_MASK.with(|cell| cell.get() != 0)
 }

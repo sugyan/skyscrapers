@@ -10,12 +10,12 @@ pub mod difficulty;
 mod state;
 mod techniques;
 
-use skyscrapers_core::{Puzzle, Solution};
+use skyscrapers_core::{Board, Clues, Puzzle, Solution};
 
 use crate::Solver;
 use difficulty::{Action, Difficulty, Reason, Step, Technique};
 use state::SolveState;
-use techniques::{Reach, TechniqueResult, apply_next_technique};
+use techniques::{TechniqueResult, apply_next_technique, forcing_chain};
 
 /// Result of solving with the logic solver.
 pub struct SolveResult {
@@ -30,10 +30,8 @@ pub struct SolveResult {
 
 /// A solver that uses human-like logical techniques.
 ///
-/// Applies techniques in order of difficulty. Does not use backtracking.
-/// Where no technique makes progress, a last resort takes the two forcing
-/// chains further, and reports what it rules out as theirs. If that finds
-/// nothing either, the puzzle is reported as unsolved.
+/// Applies techniques in order of difficulty. Does not use backtracking;
+/// if no technique can make progress, the puzzle is reported as unsolved.
 pub struct LogicSolver;
 
 impl LogicSolver {
@@ -52,21 +50,16 @@ impl LogicSolver {
                 contradiction: false,
             };
         }
-        Self::run(puzzle, Reach::LastResort)
+        self.solve_within(puzzle, Difficulty::Master)
     }
 
     /// Solve the puzzle with the techniques of `max` and the easier tiers
-    /// only, and get stuck where it needs a harder one. Leaves out the last
-    /// resort even for [`Difficulty::Master`].
+    /// only, and get stuck where it needs a harder one.
     ///
     /// Tells faster than a rating whether a puzzle is too hard. The steps are
     /// those of [`Self::solve_with_difficulty`] as far as they go, so a puzzle
     /// solved here has the same rating there.
     pub fn solve_within(&self, puzzle: &Puzzle, max: Difficulty) -> SolveResult {
-        Self::run(puzzle, Reach::UpTo(max))
-    }
-
-    fn run(puzzle: &Puzzle, reach: Reach) -> SolveResult {
         let Some(mut state) = SolveState::new(puzzle) else {
             return SolveResult {
                 solutions: Vec::new(),
@@ -109,7 +102,7 @@ impl LogicSolver {
                 }
             }
 
-            match apply_next_technique(&mut state, reach) {
+            match apply_next_technique(&mut state, max) {
                 TechniqueResult::Progress(step) => {
                     let technique = step.technique;
                     steps.push(step);
@@ -137,7 +130,7 @@ impl LogicSolver {
                     };
                 }
                 TechniqueResult::NoProgress => {
-                    // Stuck — cannot solve with logic alone
+                    // Stuck — no technique up to `max` gets any further
                     return SolveResult {
                         solutions: Vec::new(),
                         difficulty: None,
@@ -150,13 +143,68 @@ impl LogicSolver {
     }
 
     /// Get the next logical step from the current board state (for hints).
-    pub fn next_step(&self, puzzle: &Puzzle, board: &skyscrapers_core::Board) -> Option<Step> {
+    pub fn next_step(&self, puzzle: &Puzzle, board: &Board) -> Option<Step> {
         self.next_step_with_candidates(puzzle, board, None)
             .map(|(step, _)| step)
     }
 
-    /// Like [`Self::next_step`], but also returns the solver's candidate
-    /// snapshot at the moment the step was produced.
+    /// A single hint, without what earlier ones found out. See [`Hints::next`].
+    pub fn next_step_with_candidates(
+        &self,
+        puzzle: &Puzzle,
+        board: &Board,
+        user_candidates: Option<&[Vec<Vec<u8>>]>,
+    ) -> Option<(Step, Vec<Vec<Vec<u8>>>)> {
+        Hints::default().next(puzzle, board, user_candidates)
+    }
+}
+
+/// The hints for a puzzle, one after the other.
+///
+/// Remembers the steps that led to the last hint and goes on from there, since
+/// working them out again can take many times as long as the next one. Where
+/// the board or the pencil marks no longer have what followed from a step,
+/// after an undo for example, it goes back to the step before. Another puzzle
+/// makes it start over.
+#[derive(Default)]
+pub struct Hints {
+    clues: Option<Clues>,
+    found: Vec<Found>,
+}
+
+/// A step on the way to an earlier hint.
+struct Found {
+    /// The user's values that the step rests on, next to the clues and the
+    /// steps before it.
+    board: Board,
+    step: Step,
+    /// The solver's state after the step.
+    state: SolveState,
+}
+
+impl Found {
+    /// Whether `board` still has all the values that the step rests on.
+    fn holds_on(&self, board: &Board) -> bool {
+        let n = board.n();
+        (0..n).all(|r| {
+            (0..n).all(|c| {
+                let value = self.board.get(r, c);
+                value.is_none() || value == board.get(r, c)
+            })
+        })
+    }
+}
+
+impl Hints {
+    /// The next logical step for `board`, the user's values including the
+    /// givens, with the solver's candidates at the moment the step was
+    /// produced.
+    ///
+    /// Where no technique makes progress, a last resort takes the two forcing
+    /// chains further ([`LogicSolver::solve_with_difficulty`] gets stuck
+    /// there), and reports what it rules out as theirs. `puzzle` has to have
+    /// exactly one solution. With several, there is no way to the end, and it
+    /// can take minutes to find that out.
     ///
     /// The candidate grid is `n × n`; each cell lists the values the solver
     /// considers possible there. Hint UIs use this to compare against the
@@ -172,24 +220,26 @@ impl LogicSolver {
     /// already synced or applied it. User candidates are used purely as a
     /// filter; they never feed back into the solver's deductions, so wrong
     /// pencil marks cannot poison the reasoning.
-    pub fn next_step_with_candidates(
-        &self,
+    pub fn next(
+        &mut self,
         puzzle: &Puzzle,
-        board: &skyscrapers_core::Board,
+        board: &Board,
         user_candidates: Option<&[Vec<Vec<u8>>]>,
     ) -> Option<(Step, Vec<Vec<Vec<u8>>>)> {
-        let hint_puzzle = Puzzle {
+        if self.clues.as_ref() != Some(&puzzle.clues) {
+            self.clues = Some(puzzle.clues.clone());
+            self.found.clear();
+        }
+
+        let mut state = SolveState::new(&Puzzle {
             board: board.clone(),
             clues: puzzle.clues.clone(),
-        };
-
-        let mut state = SolveState::new(&hint_puzzle)?;
+        })?;
 
         // Walk init-time CluePruning steps first, then place the cells they
         // settled, then drive the solve loop. For each produced step, skip
-        // it if every action is already absorbed by the user's pencil marks;
-        // the state has still been mutated, so the next call will pick up
-        // where we left off.
+        // it if every action is already absorbed by the user's board and
+        // pencil marks; the state has still been mutated.
         for step in std::mem::take(&mut state.init_steps) {
             if !is_step_absorbed(&step, board, user_candidates) {
                 let candidates = state.candidates_snapshot();
@@ -202,16 +252,47 @@ impl LogicSolver {
             return Some((step, candidates));
         }
 
+        // Go on from the last step that is known already and that the user has
+        // carried out.
+        let done = self
+            .found
+            .iter()
+            .take_while(|found| {
+                found.holds_on(board) && is_step_absorbed(&found.step, board, user_candidates)
+            })
+            .count();
+        if let Some(next) = self.found.get(done) {
+            // On the same board, the loop would only find the same step again.
+            if next.board == *board {
+                return Some((next.step.clone(), next.state.candidates_snapshot()));
+            }
+        }
+        self.found.truncate(done);
+        if let Some(last) = self.found.last() {
+            // That fails on a wrong value, which contradicts what the steps
+            // ruled out. Then the loop starts over, and runs into it.
+            let mut later = last.state.clone();
+            if later.assign_board(board) {
+                state = later;
+            }
+        }
+
         loop {
-            match apply_next_technique(&mut state, Reach::LastResort) {
-                TechniqueResult::Progress(step) => {
-                    if is_step_absorbed(&step, board, user_candidates) {
-                        continue;
-                    }
-                    let candidates = state.candidates_snapshot();
-                    return Some((step, candidates));
-                }
-                _ => return None,
+            let result = match apply_next_technique(&mut state, Difficulty::Master) {
+                TechniqueResult::NoProgress => forcing_chain::apply_last_resort(&mut state),
+                result => result,
+            };
+            let TechniqueResult::Progress(step) = result else {
+                return None;
+            };
+            self.found.push(Found {
+                board: board.clone(),
+                step: step.clone(),
+                state: state.clone(),
+            });
+            if !is_step_absorbed(&step, board, user_candidates) {
+                let candidates = state.candidates_snapshot();
+                return Some((step, candidates));
             }
         }
     }
@@ -227,7 +308,7 @@ impl LogicSolver {
 /// earlier ones on the board and sees one candidate left.
 ///
 /// Only meaningful on a `state` that no technique has been applied to yet.
-fn next_init_placement(state: &SolveState, board: &skyscrapers_core::Board) -> Option<Step> {
+fn next_init_placement(state: &SolveState, board: &Board) -> Option<Step> {
     for row in 0..state.n {
         for col in 0..state.n {
             if let (Some(value), None) = (state.grid[state.idx(row, col)], board.get(row, col)) {
@@ -244,18 +325,13 @@ fn next_init_placement(state: &SolveState, board: &skyscrapers_core::Board) -> O
 
 /// True iff every action in `step` is already reflected by the user's state.
 ///
-/// A `Place` action is never considered absorbed here: if the user had
-/// already entered the value, [`SolveState::new`] would have applied it via
-/// `assign` and the technique loop wouldn't re-emit the placement. An
-/// `Eliminate` action is absorbed when the cell is unconfirmed and the
+/// A `Place` action is absorbed when the board has the value, which is only
+/// so for a step from an earlier hint: a filled cell gets no new one. An
+/// `Eliminate` action is absorbed when the cell is filled, or when the
 /// value is missing from a *non-empty* user candidate set (an empty user
 /// candidate set means "no pencil marks yet", which we cannot interpret as
 /// an absorption).
-fn is_step_absorbed(
-    step: &Step,
-    board: &skyscrapers_core::Board,
-    user_candidates: Option<&[Vec<Vec<u8>>]>,
-) -> bool {
+fn is_step_absorbed(step: &Step, board: &Board, user_candidates: Option<&[Vec<Vec<u8>>]>) -> bool {
     let Some(uc) = user_candidates else {
         return false;
     };
@@ -263,7 +339,7 @@ fn is_step_absorbed(
         return false;
     }
     step.actions.iter().all(|action| match *action {
-        Action::Place { .. } => false,
+        Action::Place { row, col, value } => board.get(row, col) == Some(value),
         Action::Eliminate { row, col, value } => {
             if board.get(row, col).is_some() {
                 return true;
@@ -612,19 +688,21 @@ mod tests {
         );
     }
 
-    /// Play `puzzle` by applying one hint after the other, until the board is
-    /// full.
-    fn play_hints(puzzle: &Puzzle) -> Board {
+    fn all_marks(n: usize) -> Vec<Vec<Vec<u8>>> {
+        vec![vec![(1..=n as u8).collect(); n]; n]
+    }
+
+    /// A board and its pencil marks, and the hint for them.
+    type Asked = (Board, Vec<Vec<Vec<u8>>>, (Step, Vec<Vec<Vec<u8>>>));
+
+    /// Play `puzzle` by applying one hint after the other for as long as there
+    /// is one, which has to be until the board is full.
+    fn play_hints(hints: &mut Hints, puzzle: &Puzzle, mut marks: Vec<Vec<Vec<u8>>>) -> Vec<Asked> {
         let n = puzzle.board.n();
         let mut board = puzzle.board.clone();
-        let mut marks = vec![vec![(1..=n as u8).collect::<Vec<u8>>(); n]; n];
+        let mut asked = Vec::new();
 
-        // Each hint places a value or takes out a mark, so this many are
-        // enough.
-        for _ in 0..n * n * n {
-            if (0..n).all(|r| (0..n).all(|c| board.get(r, c).is_some())) {
-                break;
-            }
+        loop {
             // Like the web app, leave out the marks that a placed value in
             // the same row or column rules out.
             for (r, row) in marks.iter_mut().enumerate() {
@@ -634,26 +712,35 @@ mod tests {
                     });
                 }
             }
-            let (step, _) = LogicSolver
-                .next_step_with_candidates(puzzle, &board, Some(&marks))
-                .expect("there should be a hint while a cell is open");
+            let Some(hint) = hints.next(puzzle, &board, Some(&marks)) else {
+                break;
+            };
+            let (step, _) = &hint;
             if let Reason::SingleCandidate { row, col } = step.reason {
                 assert_eq!(marks[row][col].len(), 1, "marks at ({row},{col})");
             }
-            for action in step.actions {
-                match action {
+            asked.push((board.clone(), marks.clone(), hint.clone()));
+            for action in &step.actions {
+                match *action {
                     Action::Place { row, col, value } => board.set(row, col, Some(value)),
                     Action::Eliminate { row, col, value } => {
                         marks[row][col].retain(|&v| v != value);
                     }
                 }
             }
+            // Each hint places a value or takes out a mark.
+            assert!(asked.len() <= n * n * n, "the hints go round in circles");
         }
 
-        // A finished board has no hint left to give.
-        let after = LogicSolver.next_step_with_candidates(puzzle, &board, Some(&marks));
-        assert_eq!(after, None);
-        board
+        let solutions = BacktrackingSolver.solve(puzzle, 2);
+        assert_eq!(solutions.len(), 1);
+        for r in 0..n {
+            for c in 0..n {
+                let value = solutions[0].get(r, c);
+                assert_eq!(board.get(r, c), Some(value), "({r},{c})");
+            }
+        }
+        asked
     }
 
     #[test]
@@ -663,13 +750,7 @@ mod tests {
         // place these ten cells too, and before the rest, which are naked
         // singles only once these are on the board.
         let puzzle = build_puzzle_with_clues(4, &[], &[(2, 4), (3, 1)], &[], &[], &[(1, 4)]);
-        let solution = [[3, 2, 1, 4], [4, 3, 2, 1], [1, 4, 3, 2], [2, 1, 4, 3]];
-        let board = play_hints(&puzzle);
-        for (r, row) in solution.iter().enumerate() {
-            for (c, &value) in row.iter().enumerate() {
-                assert_eq!(board.get(r, c), Some(value), "({r},{c})");
-            }
-        }
+        play_hints(&mut Hints::default(), &puzzle, all_marks(4));
     }
 
     /// Two generated puzzles that only the last resort gets through. Between
@@ -698,28 +779,76 @@ mod tests {
     }
 
     #[test]
-    fn last_resort_solves_what_the_techniques_cannot() {
+    fn hints_finish_a_puzzle_that_the_techniques_get_stuck_on() {
+        // The same hints for both, one after the other.
+        let mut hints = Hints::default();
         for puzzle in puzzles_beyond_the_techniques() {
-            let stuck = LogicSolver.solve_within(&puzzle, Difficulty::Master);
+            let stuck = LogicSolver.solve_with_difficulty(&puzzle, 1);
             assert!(stuck.solutions.is_empty() && !stuck.contradiction);
-            assert_eq!(stuck.difficulty, None);
-
-            let solved = LogicSolver.solve_with_difficulty(&puzzle, 1);
-            assert_eq!(solved.solutions.len(), 1);
-            assert_eq!(solved.solutions, BacktrackingSolver.solve(&puzzle, 2));
-            assert_eq!(solved.difficulty, Some(Difficulty::Master));
-            assert!(solved.steps.starts_with(&stuck.steps));
+            play_hints(&mut hints, &puzzle, all_marks(5));
         }
     }
 
     #[test]
-    fn hints_finish_a_puzzle_that_needs_the_last_resort() {
+    fn hints_go_back_and_forth_with_the_board() {
         for puzzle in puzzles_beyond_the_techniques() {
-            let board = play_hints(&puzzle);
+            let mut hints = Hints::default();
+            let asked = play_hints(&mut hints, &puzzle, all_marks(5));
+            let found = hints.found.len();
+
+            // Undo everything and redo it. Each board gets the same hint as
+            // before, from the steps that are there already.
+            for (board, marks, hint) in asked.iter().rev().chain(&asked) {
+                let again = hints.next(&puzzle, board, Some(marks));
+                assert_eq!(again.as_ref(), Some(hint));
+                assert_eq!(hints.found.len(), found);
+            }
+        }
+    }
+
+    #[test]
+    fn hints_forget_what_followed_from_a_value_that_is_gone() {
+        for puzzle in puzzles_beyond_the_techniques() {
+            // Hints lead to the end from a value that the user has entered.
             let solution = &BacktrackingSolver.solve(&puzzle, 2)[0];
-            for r in 0..5 {
-                for c in 0..5 {
-                    assert_eq!(board.get(r, c), Some(solution.get(r, c)), "({r},{c})");
+            let mut start = puzzle.clone();
+            start.board.set(0, 0, Some(solution.get(0, 0)));
+            let mut hints = Hints::default();
+            let asked = play_hints(&mut hints, &start, all_marks(5));
+
+            // Without that value again, the next one has to be for its cell.
+            let (mut board, marks, (last, _)) = asked.last().unwrap().clone();
+            for action in last.actions {
+                if let Action::Place { row, col, value } = action {
+                    board.set(row, col, Some(value));
+                }
+            }
+            board.set(0, 0, None);
+            let (step, _) = hints.next(&puzzle, &board, Some(&marks)).unwrap();
+            assert_eq!(step.reason, Reason::SingleCandidate { row: 0, col: 0 });
+        }
+    }
+
+    #[test]
+    fn hints_start_over_on_a_value_that_they_ruled_out() {
+        for puzzle in puzzles_beyond_the_techniques() {
+            let mut hints = Hints::default();
+            for (mut board, marks, hint) in play_hints(&mut hints, &puzzle, all_marks(5)) {
+                // The wrong values before, taken back by now, make no
+                // difference.
+                let again = hints.next(&puzzle, &board, Some(&marks));
+                assert_eq!(again.as_ref(), Some(&hint));
+
+                if let Reason::ForcingChainElimination {
+                    assumed_cell: (r, c),
+                    assumed_value,
+                } = hint.0.reason
+                {
+                    board.set(r, c, Some(assumed_value));
+                    assert_eq!(
+                        hints.next(&puzzle, &board, Some(&marks)),
+                        LogicSolver.next_step_with_candidates(&puzzle, &board, Some(&marks)),
+                    );
                 }
             }
         }

@@ -31,6 +31,9 @@ pub(crate) fn apply_full(state: &mut SolveState) -> TechniqueResult {
 /// that refutes nothing either, try every cell again, this time with
 /// SimpleForcingChain as part of the propagation: an assumption inside the
 /// assumption.
+///
+/// That can take seconds, so only hints do it. It would not change a rating:
+/// a puzzle that needs it is Master in any case.
 pub(crate) fn apply_last_resort(state: &mut SolveState) -> TechniqueResult {
     let n = state.n as u32;
     let many = FEW.end() + 1..=n;

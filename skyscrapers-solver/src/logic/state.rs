@@ -1,4 +1,4 @@
-use skyscrapers_core::Puzzle;
+use skyscrapers_core::{Board, Puzzle};
 
 use crate::candidates::Candidates;
 use crate::logic::difficulty::{CluePosition, Line, Step};
@@ -6,7 +6,7 @@ use crate::logic::difficulty::{CluePosition, Line, Step};
 /// Mutable solving state for the logic solver.
 ///
 /// Similar to the backtracking solver's SolveState but without undo logs
-/// (the logic solver never speculatively assigns).
+/// (the forcing chains try their assumptions on a copy).
 #[derive(Clone)]
 pub(crate) struct SolveState {
     pub n: usize,
@@ -19,7 +19,7 @@ pub(crate) struct SolveState {
     /// [`Step`]s produced by one-shot clue-based pruning during `new`.
     ///
     /// The top-level logic solver drains these into the head of its
-    /// trace (see `solve_with_difficulty`); other callers that don't
+    /// trace (see `solve_within`); other callers that don't
     /// care about trace output can ignore the field entirely.
     pub init_steps: Vec<Step>,
 }
@@ -71,17 +71,21 @@ impl SolveState {
         }
 
         // Place board values with constraint propagation.
-        for r in 0..n {
-            for c in 0..n {
-                if let Some(v) = puzzle.board.get(r, c) {
-                    if !state.assign(r, c, v) {
-                        return None;
+        state.assign_board(&puzzle.board).then_some(state)
+    }
+
+    /// [`Self::assign`] every value of `board`.
+    pub fn assign_board(&mut self, board: &Board) -> bool {
+        for r in 0..self.n {
+            for c in 0..self.n {
+                if let Some(v) = board.get(r, c) {
+                    if !self.assign(r, c, v) {
+                        return false;
                     }
                 }
             }
         }
-
-        Some(state)
+        true
     }
 
     /// Assign value `v` to cell (r, c) and propagate Latin-square constraints

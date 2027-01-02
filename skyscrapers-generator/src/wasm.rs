@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::str::FromStr;
 
 use rand::SeedableRng;
@@ -7,15 +8,14 @@ use wasm_bindgen::prelude::*;
 
 use crate::{GeneratorParams, generate};
 use skyscrapers_core::{Board, Puzzle, Solution};
-use skyscrapers_solver::{Difficulty, LogicSolver, logic::difficulty::Step, unique_solution};
+use skyscrapers_solver::{Difficulty, Hints, logic::difficulty::Step, unique_solution};
 
 #[derive(Serialize)]
 struct PuzzleResult {
     puzzle: Puzzle,
     solution: Solution,
     /// The difficulty the logic solver rated the generated puzzle at.
-    /// `None` when it got stuck on the puzzle; see [`generate`].
-    difficulty: Option<Difficulty>,
+    difficulty: Difficulty,
 }
 
 /// Generate a Skyscrapers puzzle of size `n` with the given `seed`.
@@ -25,10 +25,8 @@ struct PuzzleResult {
 /// that target difficulty.
 ///
 /// Returns a JS object with `puzzle`, `solution`, and `difficulty` fields.
-/// `difficulty` is the level the logic solver rated the generated puzzle at.
-/// It is omitted (`undefined`) in the unlikely case that the logic solver got
-/// stuck on every puzzle tried (only possible when no target `difficulty` was
-/// requested).
+/// `difficulty` is the level the logic solver rated the generated puzzle at;
+/// see [`generate`].
 #[wasm_bindgen]
 pub fn generate_puzzle(n: u8, seed: u64, difficulty: Option<String>) -> Result<JsValue, JsError> {
     if !(1..=9).contains(&n) {
@@ -93,15 +91,24 @@ struct HintResult {
     candidates: Vec<Vec<Vec<u8>>>,
 }
 
+thread_local! {
+    /// What the last calls of [`next_hint`] found out.
+    static HINTS: RefCell<Hints> = RefCell::default();
+}
+
 /// Compute the next logical hint for the current board state.
 ///
-/// `puzzle` carries the original clues; `board` is the user's current
-/// confirmed values (givens + user-placed digits). `user_candidates` is an
-/// optional `n × n` grid of the values the user has currently pencilled
-/// in — when provided, hints whose every elimination is already reflected
-/// by the user's pencil marks are skipped so the same hint isn't returned
-/// repeatedly. The function returns `null` when no further logical step
-/// is available.
+/// `puzzle` carries the original clues, and has to have exactly one solution;
+/// `board` is the user's current confirmed values (givens + user-placed
+/// digits). `user_candidates` is an optional `n × n` grid of the values the
+/// user has currently pencilled in — when provided, hints whose every
+/// elimination is already reflected by the user's pencil marks are skipped so
+/// the same hint isn't returned repeatedly. The function returns `null` when
+/// no further logical step is available.
+///
+/// On a hard puzzle the first hint can take many times as long as those after
+/// it, which go on from there. So a host should keep the instance of this
+/// module, such as its web worker, from one hint to the next.
 #[wasm_bindgen]
 pub fn next_hint(
     puzzle: JsValue,
@@ -122,7 +129,11 @@ pub fn next_hint(
             )
         };
 
-    match LogicSolver.next_step_with_candidates(&puzzle, &board, user_candidates.as_deref()) {
+    // Taken out for the call, so that one that traps leaves nothing half done.
+    let mut hints = HINTS.take();
+    let next = hints.next(&puzzle, &board, user_candidates.as_deref());
+    HINTS.set(hints);
+    match next {
         Some((step, candidates)) => {
             let result = HintResult { step, candidates };
             serde_wasm_bindgen::to_value(&result).map_err(|e| JsError::new(&e.to_string()))

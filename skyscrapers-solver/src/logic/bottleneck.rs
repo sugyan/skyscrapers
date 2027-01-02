@@ -7,14 +7,15 @@
 //! many times the solver must reach for the top tier `D` before a subsequent
 //! cascade of cheaper (`< D`) techniques finishes the surrounding work.
 //!
-//! Because every technique is a monotone, sound elimination, closing under any
-//! subset of tiers reaches a unique order-independent fixpoint. So one
+//! Every technique is a sound elimination, and closing under the tiers up to
+//! Hard reaches the same fixpoint in any order. So one
 //! "bottleneck round" is well defined: at the current `< D` fixpoint, take
 //! *all* available tier-`D` moves at once (their count is the round's
 //! **width** — a forgiveness measure), apply them, then re-close under `< D`
 //! (the number of cells placed by that closure is the round's **cascade** — how
 //! much a single key unlocks). Repeat until solved; the number of rounds is the
-//! bottleneck count.
+//! bottleneck count. From Expert on, the order can make a difference, so a
+//! Master count can depend on it, and the rounds can end unsolved.
 //!
 //! Dev-only, gated behind the `analysis-hooks` feature.
 
@@ -38,9 +39,8 @@ pub struct BottleneckRound {
 /// Result of the bottleneck-count analysis for a single puzzle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BottleneckProfile {
-    /// The hardest tier the logic solver needed, or `None` if its techniques
-    /// alone, without the last resort, could not solve the puzzle (in which
-    /// case `rounds` is empty and `solved` false).
+    /// The hardest tier the logic solver needed, or `None` if it could not
+    /// solve the puzzle (in which case `rounds` is empty and `solved` false).
     pub top_tier: Option<Difficulty>,
     /// One entry per bottleneck round, in solve order.
     pub rounds: Vec<BottleneckRound>,
@@ -109,13 +109,10 @@ fn placed(state: &SolveState) -> usize {
 /// Compute the bottleneck profile for `puzzle`.
 ///
 /// See the module docs for the round semantics. Returns an empty profile when
-/// the techniques alone cannot solve the puzzle or the state is contradictory.
+/// the logic solver cannot solve the puzzle or the state is contradictory.
 pub fn compute_bottlenecks(puzzle: &Puzzle) -> BottleneckProfile {
     // 1. Determine the top tier the logic solver needs.
-    let Some(top) = LogicSolver
-        .solve_within(puzzle, Difficulty::Master)
-        .difficulty
-    else {
+    let Some(top) = LogicSolver.solve_with_difficulty(puzzle, 1).difficulty else {
         return BottleneckProfile::empty();
     };
 

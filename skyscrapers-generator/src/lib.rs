@@ -103,7 +103,7 @@ fn greedy_remove<R: rand::Rng>(
     clues: Clues,
     solver: &dyn Solver,
     target_difficulty: Option<Difficulty>,
-) -> (Puzzle, Option<Difficulty>) {
+) -> (Puzzle, Difficulty) {
     let n = board.n();
     let mut puzzle = Puzzle { board, clues };
 
@@ -153,9 +153,14 @@ fn greedy_remove<R: rand::Rng>(
 
     // Always rate the final puzzle so the caller learns its actual
     // difficulty, even when no target was requested ("Any" generation).
-    // `None` means that the logic solver gets stuck on the puzzle, which
-    // only happens without a target: removal then checks uniqueness alone.
-    let difficulty = LogicSolver.solve_with_difficulty(&puzzle, 1).difficulty;
+    // Without a target, removal only checks uniqueness, so the techniques can
+    // get stuck on the puzzle. It takes more assumptions than they make then,
+    // which is no less than Master. Hints make them, but to check here that
+    // they get to the end would take too long.
+    let difficulty = LogicSolver
+        .solve_with_difficulty(&puzzle, 1)
+        .difficulty
+        .unwrap_or(Difficulty::Master);
 
     (puzzle, difficulty)
 }
@@ -185,8 +190,9 @@ impl std::error::Error for GenerateError {}
 /// Parameters for puzzle generation.
 pub struct GeneratorParams {
     pub n: usize,
-    /// Checks uniqueness, where solving the puzzle within the target
-    /// difficulty doesn't prove it anyway.
+    /// Only asked whether a puzzle has exactly one solution. That goes for
+    /// every removal without a target difficulty, and with Master below 8×8.
+    /// Otherwise the logic solver tells along with the difficulty.
     pub solver: Box<dyn Solver>,
     pub sampler_params: latin_sampler::SamplerParams,
     pub target_difficulty: Option<Difficulty>,
@@ -212,6 +218,7 @@ impl GeneratorParams {
         }
     }
 
+    /// Checks uniqueness with `solver`, where [`Self::solver`] is asked.
     pub fn with_solver(mut self, solver: impl Solver + 'static) -> Self {
         self.solver = Box::new(solver);
         self
@@ -231,32 +238,26 @@ impl GeneratorParams {
 /// Generates a Skyscrapers puzzle with a guaranteed unique solution.
 ///
 /// Returns the puzzle, its solution, and the difficulty the logic solver
-/// rated the puzzle at.
+/// rated the puzzle at. That is Master as well for a puzzle that its
+/// techniques get stuck on, which only happens without a `target_difficulty`.
 ///
 /// When `target_difficulty` is set, retries with different latin squares
 /// until a puzzle matching the target difficulty is produced, or returns
 /// an error after `max_attempts`.
-///
-/// Without it, retries only when the logic solver gets stuck on the puzzle,
-/// so that hints can lead to the end of it. In the unlikely case that this
-/// happens `max_attempts` times in a row, returns the last of these puzzles,
-/// with `None` as its difficulty.
 ///
 /// Pipeline: sample latin square → convert to solution → derive board + clues
 /// → greedy removal → (puzzle, solution, difficulty)
 pub fn generate<R: rand::Rng>(
     rng: &mut R,
     params: &GeneratorParams,
-) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError> {
-    let mut attempts = 0;
-    loop {
-        if let Some(target) = params.target_difficulty {
-            if attempts >= params.max_attempts {
-                return Err(GenerateError::MaxAttemptsExceeded { attempts, target });
-            }
-        }
-        attempts += 1;
+) -> Result<(Puzzle, Solution, Difficulty), GenerateError> {
+    let attempts = if params.target_difficulty.is_some() {
+        params.max_attempts
+    } else {
+        1
+    };
 
+    for _ in 0..attempts {
         let ls = latin_sampler::sample(params.n, rng, &params.sampler_params);
         let solution = solution_from_latin_square(&ls);
         let board = board_from_solution(&solution);
@@ -269,20 +270,27 @@ pub fn generate<R: rand::Rng>(
             params.target_difficulty,
         );
 
-        let done = match params.target_difficulty {
-            Some(_) => difficulty == params.target_difficulty,
-            None => difficulty.is_some() || attempts >= params.max_attempts,
-        };
-        if done {
-            return Ok((puzzle, solution, difficulty));
+        match params.target_difficulty {
+            None => return Ok((puzzle, solution, difficulty)),
+            Some(target) if difficulty == target => {
+                return Ok((puzzle, solution, difficulty));
+            }
+            _ => continue,
         }
     }
+
+    // Reached only when target_difficulty is Some — the None branch above
+    // always returns on the first iteration.
+    Err(GenerateError::MaxAttemptsExceeded {
+        attempts: params.max_attempts,
+        target: params
+            .target_difficulty
+            .expect("loop only exits here when target_difficulty is Some"),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-
     use super::*;
     use latin_sampler::SamplerParams;
     use rand::SeedableRng;
@@ -531,9 +539,9 @@ mod tests {
                     logic_result.difficulty.is_some(),
                     "seed {seed}: Difficulty should be reported"
                 );
-            } else {
-                panic!("seed {seed}: Logic solver should solve a generated puzzle");
             }
+            // If logic solver can't solve it, that's OK — it just means the puzzle
+            // requires techniques not yet implemented
         }
     }
 
@@ -546,7 +554,7 @@ mod tests {
         let (puzzle, _solution, difficulty) =
             generate(&mut rng, &params).expect("should find an Easy puzzle");
         // generate() reports the target difficulty it produced.
-        assert_eq!(difficulty, Some(Difficulty::Easy));
+        assert_eq!(difficulty, Difficulty::Easy);
         let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
         assert_eq!(result.difficulty, Some(Difficulty::Easy));
         assert_eq!(result.solutions.len(), 1);
@@ -568,7 +576,7 @@ mod tests {
                 let mut rng = ChaCha20Rng::seed_from_u64(seed);
                 let (puzzle, solution, difficulty) =
                     generate(&mut rng, &params).expect("should find a puzzle at the target");
-                assert_eq!(difficulty, Some(target), "seed {seed}");
+                assert_eq!(difficulty, target, "seed {seed}");
                 let bt_solutions = BacktrackingSolver.solve(&puzzle, 2);
                 assert_eq!(bt_solutions, [solution], "{target}, seed {seed}");
             }
@@ -596,42 +604,34 @@ mod tests {
         // Even without a target, generate() reports the rated difficulty,
         // matching an independent rating of the same puzzle.
         assert_eq!(
-            difficulty,
+            Some(difficulty),
             LogicSolver.solve_with_difficulty(&puzzle, 1).difficulty
         );
     }
 
-    /// Reports one solution for as many puzzles as it is told to, and only
-    /// then really solves them.
-    struct LenientAtFirst(Cell<usize>);
-
-    impl Solver for LenientAtFirst {
-        fn solve(&self, puzzle: &Puzzle, limit: usize) -> Vec<Solution> {
-            match self.0.get() {
-                0 => BacktrackingSolver.solve(puzzle, limit),
-                left => {
-                    self.0.set(left - 1);
-                    vec![Solution::new(1, vec![vec![1]])]
-                }
-            }
-        }
+    #[test]
+    fn generate_without_target_difficulty_calls_it_master_where_logic_gets_stuck() {
+        let params = make_generator_params(5);
+        let mut rng = ChaCha20Rng::seed_from_u64(159);
+        let (puzzle, solution, difficulty) = generate(&mut rng, &params).unwrap();
+        let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
+        assert!(result.solutions.is_empty());
+        assert_eq!(difficulty, Difficulty::Master);
+        assert_eq!(BacktrackingSolver.solve(&puzzle, 2), [solution]);
     }
 
     #[test]
-    fn generate_without_target_difficulty_replaces_a_puzzle_that_logic_gets_stuck_on() {
-        // The first puzzle loses all its 16 cells and 16 clues, so that no
-        // logic can solve it.
-        let params = || GeneratorParams::new(4).with_solver(LenientAtFirst(Cell::new(16 + 16)));
-        let mut rng = ChaCha20Rng::seed_from_u64(0);
-        let (puzzle, solution, difficulty) = generate(&mut rng, &params()).unwrap();
-        assert!(difficulty.is_some());
-        assert_eq!(BacktrackingSolver.solve(&puzzle, 2), [solution]);
-
-        // Out of attempts, it comes back as it is.
-        let mut rng = ChaCha20Rng::seed_from_u64(0);
-        let (puzzle, _solution, difficulty) =
-            generate(&mut rng, &params().with_max_attempts(1)).unwrap();
-        assert_eq!(difficulty, None);
-        assert_eq!(puzzle.board, Board::new_empty(4));
+    fn generate_gives_up_on_a_target_difficulty_out_of_reach() {
+        // Singles are enough for any 2×2 puzzle.
+        let target = Difficulty::Medium;
+        let params = GeneratorParams::new(2)
+            .with_target_difficulty(target)
+            .with_max_attempts(3);
+        let result = generate(&mut ChaCha20Rng::seed_from_u64(0), &params);
+        let attempts = 3;
+        assert_eq!(
+            result,
+            Err(GenerateError::MaxAttemptsExceeded { attempts, target })
+        );
     }
 }

@@ -86,13 +86,12 @@ The generator has two stages:
 
 - `solution_from_latin_square(ls) -> Solution` — converts 0-based LatinSquare to 1-based Solution
 - `derive_clues(solution) -> Clues` — computes all clue numbers from a solution
-- `generate(rng, params) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError>` — end-to-end puzzle generation (Stage A + B). The third element is the difficulty the logic solver rated the generated puzzle at (`None` only if it got stuck on `max_attempts` puzzles in a row, without a target difficulty)
+- `generate(rng, params) -> Result<(Puzzle, Solution, Difficulty), GenerateError>` — end-to-end puzzle generation (Stage A + B). The third element is the difficulty the logic solver rated the generated puzzle at. That is `Master` as well where its techniques get stuck, which only happens without a target difficulty
 - `GeneratorParams` — configuration: `n`, `solver`, `sampler_params`, `target_difficulty`, `max_attempts`. Built with `GeneratorParams::new(n)` (defaults: `BacktrackingSolver`, default sampler params, no target difficulty, 100 attempts) plus the builder methods `with_solver`, `with_target_difficulty`, `with_max_attempts`
 
 When `target_difficulty` is set, `generate` retries up to `max_attempts` times
 until the logic solver rates a puzzle at exactly that tier, and returns
-`GenerateError` if the budget runs out. Without it, `generate` retries only if
-the logic solver gets stuck on the puzzle, so that hints never run out.
+`GenerateError` if the budget runs out.
 
 ## Logic Solver + Difficulty (skyscrapers-solver)
 
@@ -102,18 +101,21 @@ puzzles and the player's hint button.
 
 - `solve_with_difficulty(puzzle, limit) -> SolveResult` — full solve with a step trace. Without a solution, `SolveResult::contradiction` tells a puzzle with no solution apart from one the solver got stuck on
 - `solve_within(puzzle, max) -> SolveResult` — the same with the techniques up to a tier only, used for a target difficulty
-- `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, used for hints
+- `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, as a hint
 
-Where no technique makes progress, `solve_with_difficulty` and the hints go on
-with a **last resort** (`forcing_chain::apply_last_resort`), which takes the two
-forcing chains further and reports its steps as theirs. `solve_within` leaves it
-out, even for `Master`, and so does every solve with a technique disabled
-through `analysis-hooks`.
+`Hints::next(puzzle, board, user_candidates)` gives the hints of a play. It
+remembers the steps that led to the last one and goes on from there, since
+deriving them all again for each hint takes far too long on a hard puzzle. The
+WASM `next_hint` keeps one `Hints` for this.
+
+Where the techniques get stuck, hints go on with a **last resort**
+(`forcing_chain::apply_last_resort`), which takes the two forcing chains further
+and reports its steps as theirs. Only hints have it: it can take seconds, and a
+puzzle that needs it is `Master` in any case.
 
 `skyscrapers_solver::unique_solution(puzzle)` combines the two solvers to find a
-puzzle's only solution: the logic solver first, without its last resort, and the
-backtracking solver only for a puzzle the logic solver got stuck on. The WASM
-`solve_puzzle` uses it.
+puzzle's only solution: the logic solver first, and the backtracking solver
+only for a puzzle the logic solver got stuck on. The WASM `solve_puzzle` uses it.
 
 `Difficulty` has five tiers: `Easy`, `Medium`, `Hard`, `Expert`, `Master`. A
 puzzle's tier is the hardest technique its solve required, so adding a *weaker*

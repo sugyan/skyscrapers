@@ -29,17 +29,8 @@ pub(crate) enum TechniqueResult {
     Contradiction,
 }
 
-/// How far a solve goes before it counts as stuck.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Reach {
-    /// The techniques of a tier and the easier ones.
-    UpTo(Difficulty),
-    /// Every technique, and after them [`forcing_chain::apply_last_resort`].
-    LastResort,
-}
-
 /// The ordered list of techniques to try, from the easiest tier to the
-/// hardest, which [`Reach::UpTo`] relies on.
+/// hardest, which [`apply_next_technique`] relies on.
 pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::NakedSingles,
     Technique::HiddenSingles,
@@ -56,11 +47,11 @@ pub(crate) const TECHNIQUES: &[Technique] = &[
     Technique::FullForcingChain,
 ];
 
-/// Try the techniques within `reach` in order. Returns the first one that makes progress.
-pub(crate) fn apply_next_technique(state: &mut SolveState, reach: Reach) -> TechniqueResult {
+/// Try the techniques up to the tier `max` in order. Returns the first one that makes progress.
+pub(crate) fn apply_next_technique(state: &mut SolveState, max: Difficulty) -> TechniqueResult {
     for &technique in TECHNIQUES {
-        if matches!(reach, Reach::UpTo(max) if technique.difficulty() > max) {
-            return TechniqueResult::NoProgress;
+        if technique.difficulty() > max {
+            break;
         }
         #[cfg(feature = "analysis-hooks")]
         if analysis_hooks::is_disabled(technique) {
@@ -72,12 +63,7 @@ pub(crate) fn apply_next_technique(state: &mut SolveState, reach: Reach) -> Tech
             _ => return result,
         }
     }
-    match reach {
-        Reach::UpTo(_) => TechniqueResult::NoProgress,
-        #[cfg(feature = "analysis-hooks")]
-        Reach::LastResort if analysis_hooks::any_disabled() => TechniqueResult::NoProgress,
-        Reach::LastResort => forcing_chain::apply_last_resort(state),
-    }
+    TechniqueResult::NoProgress
 }
 
 pub(crate) fn apply_technique(technique: Technique, state: &mut SolveState) -> TechniqueResult {
