@@ -26,8 +26,9 @@ Two complementary views:
 
 ## Implemented Techniques
 
-The solver dispatches the techniques below in roughly tier order. Two
-notes on dispatch ordering that aren't visible from the table:
+The solver dispatches the techniques below in tier order, which
+`solve_within` relies on. Some notes on dispatch ordering that aren't
+visible from the table:
 
 - `XyChain` is capped at length 3, i.e. it only finds the classic
   XY-Wing. It is searched before `AlsXz` so genuine XY-Wings are
@@ -69,6 +70,19 @@ order), so an Expert technique can never be masked by a lower-tier one.
 | DualCluePermutation | Expert | Both opposing clues simultaneously |
 | SimpleForcingChain | Master | Assumption + basic propagation |
 | FullForcingChain | Master | Assumption + full propagation |
+
+Where these techniques get stuck, hints go on with a **last resort**
+(`forcing_chain::apply_last_resort`), which takes the two forcing chains
+further. It looks for one value to rule out, in this order:
+
+1. `SimpleForcingChain` in the cells with four or more candidates, which
+   the technique itself leaves out.
+2. `FullForcingChain` in the same cells.
+3. `FullForcingChain` in every cell, with `SimpleForcingChain` as part of
+   the propagation: an assumption inside the assumption.
+
+Each step is reported as the technique it takes further. Solving and rating
+a puzzle goes without it, and so does everything measured below.
 
 `SimplePermutation` and `PermutationEnumeration` are two separate
 dispatchable techniques backed by the same `permutation` module:
@@ -284,24 +298,24 @@ _Reference — the puzzle that first motivated this metric_: `seed=20260702` →
    large fraction of puzzles) and is the main reason some n=4 puzzles
    register as Medium rather than Hard.
 
-6. **Unsolvable puzzles** (no logical solve at depth 1 even with all
-   techniques) appear only at n=6 (a couple) and n=7 (a handful) — the
-   puzzles where even `FullForcingChain` cannot finish without nested
-   assumptions.
+6. **Some puzzles are beyond the techniques**: a couple at n=6, a handful
+   at n=7 and, outside the tables above, 16 of the first 92 seeds at n=8.
+   This only concerns puzzles made without a target difficulty: with one,
+   `is_removal_ok` only accepts what the techniques solve. `generate` calls
+   them Master, without a check that hints get through. So far, the last
+   resort has led to the end of all of them: of these 16, and of the 74
+   among about 8,000 seeds that were nearly all at n=4 to 7. Of the 74, 65
+   only needed the cells with more candidates, and 9 an assumption inside
+   an assumption.
 
-   The depth-1, non-recursive forcing chains are mildly **order-sensitive**:
-   they only inspect 2–3 candidate cells, so a sound but *earlier*
-   elimination (e.g. from `PrefixPermutation` at Hard, before the chains
-   run) can reshape the mid-solve candidate structure enough that the
-   specific assumption which would have cracked a borderline puzzle is no
-   longer reachable at depth 1. Introducing `PrefixPermutation` nudged one
-   n=7 baseline puzzle (seed 87) across this boundary — it now reports
-   Unsolved where it previously finished at Master. This is a completeness
-   artifact of the depth-1 solver, not a soundness issue: every step
-   remains sound, the puzzle stays uniquely solvable (the backtracking
-   solver finds its single solution), and shipped puzzles are unaffected —
-   target-difficulty generation only accepts puzzles the logic solver
-   fully solves (`is_removal_ok`).
+   Where the techniques get stuck is mildly **order-sensitive**, because
+   the propagation of a forcing chain is. It checks a line against its clue
+   only while the line has an open cell, or once the grid is full, so a
+   broken clue goes unnoticed if a cheap step fills the line first. At n=7
+   seed 87, `FullForcingChain` therefore rules out 5 at R1C4 without
+   `PrefixPermutation`, but not with it: introducing that technique turned
+   the puzzle from Master to Unsolved. This is a completeness artifact, not
+   a soundness issue: every step remains sound.
 
 7. **Texture varies widely inside a single tier** (see Difficulty
    Texture). At n=5 Hard, forced top-tier stalls range 1–8 (median 3,
@@ -316,10 +330,12 @@ _Reference — the puzzle that first motivated this metric_: `seed=20260702` →
 
 A second within-tier signal, computed by the `bottleneck` subcommand. It
 does **not** use the greedy solve trace. Instead, exploiting the fact that
-every technique is a monotone, sound elimination (so any tier subset closes to
-a unique fixpoint), it counts **top-tier rounds**: close the puzzle under all
-techniques *below* the top tier `D`, then repeatedly (a) apply *every*
+every technique is a sound elimination, and that the tiers up to Hard get to the
+same candidates in any order, it counts **top-tier rounds**: close the puzzle
+under all techniques *below* the top tier `D`, then repeatedly (a) apply *every*
 available tier-`D` deduction at once, (b) re-close under `< D`, until solved.
+From Expert on, the order can make a difference (see Observation 6), so a Master
+count can depend on it, and the rounds can end before the puzzle is solved.
 The number of these rounds is the **bottleneck count** — how many times the
 cheap techniques stall and hard reasoning must be injected. Each round also
 records a *width* (how many tier-`D` keys were available — forgiveness) and a

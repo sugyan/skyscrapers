@@ -1,23 +1,75 @@
+use std::ops::RangeInclusive;
+
 use super::super::difficulty::{Action, Reason, Step, Technique};
 use super::super::state::SolveState;
-use super::{TechniqueResult, propagate, propagate_simple};
+use super::{TechniqueResult, propagate, propagate_simple, propagate_with_simple_chain};
+
+/// How many candidates a cell may have for SimpleForcingChain and
+/// FullForcingChain to assume one of them. A cell with more of them takes more
+/// tries, and a refuted one settles less.
+const FEW: RangeInclusive<u32> = 2..=3;
+
+/// Follows up an assumption. Returns false if that leads to a contradiction.
+type Propagate = fn(&mut SolveState) -> bool;
 
 /// SimpleForcingChain: assume a candidate value, propagate with NakedSingles + HiddenSingles only.
 /// Human-traceable assumption chains.
 pub(crate) fn apply_simple(state: &mut SolveState) -> TechniqueResult {
-    apply_inner(state, false)
+    refute_one(state, Technique::SimpleForcingChain, FEW, propagate_simple)
 }
 
 /// FullForcingChain: assume a candidate value, propagate with all techniques.
 /// Only tried after SimpleForcingChain fails.
 pub(crate) fn apply_full(state: &mut SolveState) -> TechniqueResult {
-    apply_inner(state, true)
+    refute_one(state, Technique::FullForcingChain, FEW, propagate)
 }
 
-/// Shared implementation for Simple and Full ForcingChain.
-/// `full=false`: propagate with NakedSingles + HiddenSingles only (Simple).
-/// `full=true`: propagate with all techniques except ForcingChain (Full).
-fn apply_inner(state: &mut SolveState, full: bool) -> TechniqueResult {
+/// The last resort, for a board on which no technique makes progress: take
+/// the two techniques further.
+///
+/// First try the cells that they leave out, those with more candidates. If
+/// that refutes nothing either, try every cell again, this time with
+/// SimpleForcingChain as part of the propagation: an assumption inside the
+/// assumption.
+///
+/// That can take seconds, so only hints do it. It would not change a rating:
+/// a puzzle that needs it is Master in any case.
+pub(crate) fn apply_last_resort(state: &mut SolveState) -> TechniqueResult {
+    let n = state.n as u32;
+    let many = FEW.end() + 1..=n;
+    let any = *FEW.start()..=n;
+
+    let searches: [(Technique, RangeInclusive<u32>, Propagate); 3] = [
+        (
+            Technique::SimpleForcingChain,
+            many.clone(),
+            propagate_simple,
+        ),
+        (Technique::FullForcingChain, many, propagate),
+        (
+            Technique::FullForcingChain,
+            any,
+            propagate_with_simple_chain,
+        ),
+    ];
+    for (technique, counts, propagate) in searches {
+        match refute_one(state, technique, counts, propagate) {
+            TechniqueResult::NoProgress => continue,
+            result => return result,
+        }
+    }
+    TechniqueResult::NoProgress
+}
+
+/// Eliminate the first candidate that leads to a contradiction when
+/// `propagate` follows it up. Looks at the cells whose number of candidates is
+/// in `counts`, those with the fewest first.
+fn refute_one(
+    state: &mut SolveState,
+    technique: Technique,
+    counts: RangeInclusive<u32>,
+    propagate: Propagate,
+) -> TechniqueResult {
     let n = state.n;
 
     // Collect unassigned cells sorted by candidate count (ascending)
@@ -27,19 +79,13 @@ fn apply_inner(state: &mut SolveState, full: bool) -> TechniqueResult {
             let idx = r * n + c;
             if state.grid[idx].is_none() {
                 let count = state.candidates[idx].count();
-                if (2..=3).contains(&count) {
+                if counts.contains(&count) {
                     cells.push((r, c, count));
                 }
             }
         }
     }
     cells.sort_by_key(|&(_, _, count)| count);
-
-    let technique = if full {
-        Technique::FullForcingChain
-    } else {
-        Technique::SimpleForcingChain
-    };
 
     for &(r, c, _) in &cells {
         let idx = r * n + c;
@@ -49,13 +95,7 @@ fn apply_inner(state: &mut SolveState, full: bool) -> TechniqueResult {
             let mut trial = state.clone();
 
             // Try assigning this candidate
-            let contradiction = if !trial.assign(r, c, v) {
-                true
-            } else if full {
-                !propagate(&mut trial)
-            } else {
-                !propagate_simple(&mut trial)
-            };
+            let contradiction = !trial.assign(r, c, v) || !propagate(&mut trial);
 
             if contradiction {
                 // This candidate leads to contradiction — eliminate it
@@ -90,7 +130,7 @@ mod tests {
 
     use super::super::super::difficulty::Technique;
     use super::super::super::state::SolveState;
-    use super::super::TechniqueResult;
+    use super::super::{TECHNIQUES, TechniqueResult, propagate_with};
     use super::*;
 
     #[test]
@@ -106,6 +146,11 @@ mod tests {
         ));
         assert!(matches!(
             apply_full(&mut state),
+            TechniqueResult::NoProgress
+        ));
+        // Nor can the last resort, which does assume values in these cells.
+        assert!(matches!(
+            apply_last_resort(&mut state),
             TechniqueResult::NoProgress
         ));
     }
@@ -160,5 +205,51 @@ mod tests {
             found_forcing_chain || state.is_complete(),
             "Expected forcing chain to make progress or puzzle to be solved"
         );
+    }
+
+    #[test]
+    fn last_resort_takes_the_simplest_way_that_works() {
+        // The puzzle generated for n=5 seed=3611:
+        //     . 2 2 . .
+        //   +-----------+
+        // . | . . . . . | 2
+        // . | . . . . . | 3
+        // 3 | . . . . . | .
+        // . | . . . . . | .
+        // 2 | . . . . . | .
+        //   +-----------+
+        //     3 . . 3 .
+        let mut clues = Clues::new_all_none(5);
+        clues.set_top(1, Some(2));
+        clues.set_top(2, Some(2));
+        clues.set_bottom(0, Some(3));
+        clues.set_bottom(3, Some(3));
+        clues.set_left(2, Some(3));
+        clues.set_left(4, Some(2));
+        clues.set_right(0, Some(2));
+        clues.set_right(1, Some(3));
+        let board = Board::new_empty(5);
+        let mut state = SolveState::new(&Puzzle { board, clues }).unwrap();
+
+        // The techniques get stuck on it twice. Both times there is a value to
+        // rule out without a second assumption, in a cell that they leave
+        // out, and the first time naked and hidden singles are enough for it.
+        for technique in [Technique::SimpleForcingChain, Technique::FullForcingChain] {
+            assert!(propagate_with(&mut state, TECHNIQUES));
+            let before = state.clone();
+            let TechniqueResult::Progress(step) = apply_last_resort(&mut state) else {
+                panic!("expected {technique:?}");
+            };
+            assert_eq!(step.technique, technique);
+            let Reason::ForcingChainElimination {
+                assumed_cell: (r, c),
+                ..
+            } = step.reason
+            else {
+                panic!("unexpected reason: {:?}", step.reason);
+            };
+            assert!(before.candidates[before.idx(r, c)].count() > *FEW.end());
+        }
+        assert!(propagate_with(&mut state, TECHNIQUES) && state.is_complete());
     }
 }

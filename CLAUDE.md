@@ -80,13 +80,13 @@ make, and the solvers rely on them, so check a deserialized puzzle with
 The generator has two stages:
 
 1. **Stage A:** Generate a solution via `latin-sampler`, convert to `Solution`, derive full board + all clues
-2. **Stage B:** Greedy removal of board cells and clues while preserving uniqueness. Board cells are removed first, then clues (two-phase strategy; may be changed to mixed strategy in the future)
+2. **Stage B:** Greedy removal of board cells and clues while preserving uniqueness. Board cells are removed first, then clues (two-phase strategy; may be changed to mixed strategy in the future). With a target difficulty, the logic solver has to stay within it, which proves uniqueness as well
 
 ### API (skyscrapers-generator)
 
 - `solution_from_latin_square(ls) -> Solution` — converts 0-based LatinSquare to 1-based Solution
 - `derive_clues(solution) -> Clues` — computes all clue numbers from a solution
-- `generate(rng, params) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError>` — end-to-end puzzle generation (Stage A + B). The third element is the difficulty the logic solver rated the generated puzzle at (`None` when the puzzle is harder than the logic solver can rate, only possible without a target difficulty)
+- `generate(rng, params) -> Result<(Puzzle, Solution, Difficulty), GenerateError>` — end-to-end puzzle generation (Stage A + B). The third element is the difficulty the logic solver rated the generated puzzle at. That is `Master` as well where its techniques get stuck, which only happens without a target difficulty
 - `GeneratorParams` — configuration: `n`, `solver`, `sampler_params`, `target_difficulty`, `max_attempts`. Built with `GeneratorParams::new(n)` (defaults: `BacktrackingSolver`, default sampler params, no target difficulty, 100 attempts) plus the builder methods `with_solver`, `with_target_difficulty`, `with_max_attempts`
 
 When `target_difficulty` is set, `generate` retries up to `max_attempts` times
@@ -100,7 +100,18 @@ the hardest tier it needed. It backs both the difficulty rating on generated
 puzzles and the player's hint button.
 
 - `solve_with_difficulty(puzzle, limit) -> SolveResult` — full solve with a step trace. Without a solution, `SolveResult::contradiction` tells a puzzle with no solution apart from one the solver got stuck on
-- `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, used for hints
+- `solve_within(puzzle, max) -> SolveResult` — the same with the techniques up to a tier only, used for a target difficulty
+- `next_step(puzzle, board)` / `next_step_with_candidates(puzzle, board, user_candidates)` — a single next deduction, as a hint
+
+`Hints::next(puzzle, board, user_candidates)` gives the hints of a play. It
+remembers the steps that led to the last one and goes on from there, since
+deriving them all again for each hint takes far too long on a hard puzzle. The
+WASM `next_hint` keeps one `Hints` for this.
+
+Where the techniques get stuck, hints go on with a **last resort**
+(`forcing_chain::apply_last_resort`), which takes the two forcing chains further
+and reports its steps as theirs. Only hints have it: it can take seconds, and a
+puzzle that needs it is `Master` in any case.
 
 `skyscrapers_solver::unique_solution(puzzle)` combines the two solvers to find a
 puzzle's only solution: the logic solver first, and the backtracking solver

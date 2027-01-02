@@ -67,10 +67,8 @@ fn main() {
                 params = params.with_target_difficulty(d);
             }
             match generate(&mut rng, &params) {
-                Ok((puzzle, _solution, detected)) => {
-                    if let Some(d) = detected {
-                        eprintln!("difficulty: {d}");
-                    }
+                Ok((puzzle, _solution, difficulty)) => {
+                    eprintln!("difficulty: {difficulty}");
                     println!("{puzzle}");
                 }
                 Err(e) => {

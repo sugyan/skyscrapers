@@ -68,22 +68,26 @@ fn set_clue(clues: &mut Clues, target: RemovalTarget, value: Option<u8>) {
 
 /// Checks whether a removal is acceptable.
 ///
-/// When `target_difficulty` is `None`, only uniqueness is checked via `solver`.
-/// When `target_difficulty` is `Some(target)`, uniqueness is checked first,
-/// then the logic solver verifies the puzzle is solvable within the target difficulty.
+/// When `target_difficulty` is `None`, `solver` checks uniqueness.
+/// When `target_difficulty` is `Some(target)`, the logic solver has to solve
+/// the puzzle within the target difficulty. That proves uniqueness as well,
+/// since its deductions are all forced.
 fn is_removal_ok(
     puzzle: &Puzzle,
     solver: &dyn Solver,
     target_difficulty: Option<Difficulty>,
 ) -> bool {
-    if solver.solve(puzzle, 2).len() != 1 {
-        return false;
-    }
-    if let Some(target) = target_difficulty {
-        let result = LogicSolver.solve_with_difficulty(puzzle, 1);
-        matches!(result.difficulty, Some(d) if d <= target)
-    } else {
-        true
+    let is_unique = || solver.solve(puzzle, 2).len() == 1;
+    let is_within = |max| LogicSolver.solve_within(puzzle, max).difficulty.is_some();
+    match target_difficulty {
+        None => is_unique(),
+        // On a puzzle with several solutions, the forcing chains take longer
+        // to find nothing than `solver` takes to find two solutions. From 8×8
+        // on that no longer pays: ruling out a second one can take minutes.
+        Some(Difficulty::Master) if puzzle.board.n() < 8 => {
+            is_unique() && is_within(Difficulty::Master)
+        }
+        Some(target) => is_within(target),
     }
 }
 
@@ -99,7 +103,7 @@ fn greedy_remove<R: rand::Rng>(
     clues: Clues,
     solver: &dyn Solver,
     target_difficulty: Option<Difficulty>,
-) -> (Puzzle, Option<Difficulty>) {
+) -> (Puzzle, Difficulty) {
     let n = board.n();
     let mut puzzle = Puzzle { board, clues };
 
@@ -149,10 +153,14 @@ fn greedy_remove<R: rand::Rng>(
 
     // Always rate the final puzzle so the caller learns its actual
     // difficulty, even when no target was requested ("Any" generation).
-    // `None` means the puzzle is harder than the logic solver can rate
-    // (it only guarantees uniqueness, not logic-solvability, when there
-    // is no target).
-    let difficulty = LogicSolver.solve_with_difficulty(&puzzle, 1).difficulty;
+    // Without a target, removal only checks uniqueness, so the techniques can
+    // get stuck on the puzzle. It takes more assumptions than they make then,
+    // which is no less than Master. Hints make them, but to check here that
+    // they get to the end would take too long.
+    let difficulty = LogicSolver
+        .solve_with_difficulty(&puzzle, 1)
+        .difficulty
+        .unwrap_or(Difficulty::Master);
 
     (puzzle, difficulty)
 }
@@ -182,6 +190,9 @@ impl std::error::Error for GenerateError {}
 /// Parameters for puzzle generation.
 pub struct GeneratorParams {
     pub n: usize,
+    /// Only asked whether a puzzle has exactly one solution. That goes for
+    /// every removal without a target difficulty, and with Master below 8×8.
+    /// Otherwise the logic solver tells along with the difficulty.
     pub solver: Box<dyn Solver>,
     pub sampler_params: latin_sampler::SamplerParams,
     pub target_difficulty: Option<Difficulty>,
@@ -207,6 +218,7 @@ impl GeneratorParams {
         }
     }
 
+    /// Checks uniqueness with `solver`, where [`Self::solver`] is asked.
     pub fn with_solver(mut self, solver: impl Solver + 'static) -> Self {
         self.solver = Box::new(solver);
         self
@@ -226,9 +238,8 @@ impl GeneratorParams {
 /// Generates a Skyscrapers puzzle with a guaranteed unique solution.
 ///
 /// Returns the puzzle, its solution, and the difficulty the logic solver
-/// rated the puzzle at. The difficulty is `None` when the puzzle is harder
-/// than the logic solver can rate — only possible when no `target_difficulty`
-/// is set, since a target constrains removal to logic-solvable puzzles.
+/// rated the puzzle at. That is Master as well for a puzzle that its
+/// techniques get stuck on, which only happens without a `target_difficulty`.
 ///
 /// When `target_difficulty` is set, retries with different latin squares
 /// until a puzzle matching the target difficulty is produced, or returns
@@ -239,7 +250,7 @@ impl GeneratorParams {
 pub fn generate<R: rand::Rng>(
     rng: &mut R,
     params: &GeneratorParams,
-) -> Result<(Puzzle, Solution, Option<Difficulty>), GenerateError> {
+) -> Result<(Puzzle, Solution, Difficulty), GenerateError> {
     let attempts = if params.target_difficulty.is_some() {
         params.max_attempts
     } else {
@@ -261,7 +272,7 @@ pub fn generate<R: rand::Rng>(
 
         match params.target_difficulty {
             None => return Ok((puzzle, solution, difficulty)),
-            Some(target) if difficulty == Some(target) => {
+            Some(target) if difficulty == target => {
                 return Ok((puzzle, solution, difficulty));
             }
             _ => continue,
@@ -543,7 +554,7 @@ mod tests {
         let (puzzle, _solution, difficulty) =
             generate(&mut rng, &params).expect("should find an Easy puzzle");
         // generate() reports the target difficulty it produced.
-        assert_eq!(difficulty, Some(Difficulty::Easy));
+        assert_eq!(difficulty, Difficulty::Easy);
         let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
         assert_eq!(result.difficulty, Some(Difficulty::Easy));
         assert_eq!(result.solutions.len(), 1);
@@ -551,16 +562,25 @@ mod tests {
 
     #[test]
     fn generate_with_target_difficulty_unique_solution() {
-        let params = GeneratorParams::new(5)
-            .with_target_difficulty(Difficulty::Hard)
-            .with_max_attempts(50);
-        let mut rng = ChaCha20Rng::seed_from_u64(0);
-        let (puzzle, solution, difficulty) =
-            generate(&mut rng, &params).expect("should find a Hard puzzle with a unique solution");
-        assert_eq!(difficulty, Some(Difficulty::Hard));
-        let bt_solutions = BacktrackingSolver.solve(&puzzle, 2);
-        assert_eq!(bt_solutions.len(), 1);
-        assert_eq!(bt_solutions[0], solution);
+        for (n, target) in [
+            (4, Difficulty::Easy),
+            (4, Difficulty::Medium),
+            (5, Difficulty::Hard),
+            (5, Difficulty::Expert),
+            (5, Difficulty::Master),
+        ] {
+            let params = GeneratorParams::new(n)
+                .with_target_difficulty(target)
+                .with_max_attempts(50);
+            for seed in 0..3 {
+                let mut rng = ChaCha20Rng::seed_from_u64(seed);
+                let (puzzle, solution, difficulty) =
+                    generate(&mut rng, &params).expect("should find a puzzle at the target");
+                assert_eq!(difficulty, target, "seed {seed}");
+                let bt_solutions = BacktrackingSolver.solve(&puzzle, 2);
+                assert_eq!(bt_solutions, [solution], "{target}, seed {seed}");
+            }
+        }
     }
 
     #[test]
@@ -584,8 +604,34 @@ mod tests {
         // Even without a target, generate() reports the rated difficulty,
         // matching an independent rating of the same puzzle.
         assert_eq!(
-            difficulty,
+            Some(difficulty),
             LogicSolver.solve_with_difficulty(&puzzle, 1).difficulty
+        );
+    }
+
+    #[test]
+    fn generate_without_target_difficulty_calls_it_master_where_logic_gets_stuck() {
+        let params = make_generator_params(5);
+        let mut rng = ChaCha20Rng::seed_from_u64(159);
+        let (puzzle, solution, difficulty) = generate(&mut rng, &params).unwrap();
+        let result = LogicSolver.solve_with_difficulty(&puzzle, 1);
+        assert!(result.solutions.is_empty());
+        assert_eq!(difficulty, Difficulty::Master);
+        assert_eq!(BacktrackingSolver.solve(&puzzle, 2), [solution]);
+    }
+
+    #[test]
+    fn generate_gives_up_on_a_target_difficulty_out_of_reach() {
+        // Singles are enough for any 2×2 puzzle.
+        let target = Difficulty::Medium;
+        let params = GeneratorParams::new(2)
+            .with_target_difficulty(target)
+            .with_max_attempts(3);
+        let result = generate(&mut ChaCha20Rng::seed_from_u64(0), &params);
+        let attempts = 3;
+        assert_eq!(
+            result,
+            Err(GenerateError::MaxAttemptsExceeded { attempts, target })
         );
     }
 }

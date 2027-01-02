@@ -7,14 +7,15 @@
 //! many times the solver must reach for the top tier `D` before a subsequent
 //! cascade of cheaper (`< D`) techniques finishes the surrounding work.
 //!
-//! Because every technique is a monotone, sound elimination, closing under any
-//! subset of tiers reaches a unique order-independent fixpoint. So one
+//! Every technique is a sound elimination, and closing under the tiers up to
+//! Hard reaches the same fixpoint in any order. So one
 //! "bottleneck round" is well defined: at the current `< D` fixpoint, take
 //! *all* available tier-`D` moves at once (their count is the round's
 //! **width** — a forgiveness measure), apply them, then re-close under `< D`
 //! (the number of cells placed by that closure is the round's **cascade** — how
 //! much a single key unlocks). Repeat until solved; the number of rounds is the
-//! bottleneck count.
+//! bottleneck count. From Expert on, the order can make a difference, so a
+//! Master count can depend on it, and the rounds can end unsolved.
 //!
 //! Dev-only, gated behind the `analysis-hooks` feature.
 
